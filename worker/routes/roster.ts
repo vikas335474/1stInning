@@ -2,7 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { isInviteRole } from "../../shared/roles";
-import { invites, players, teamMembers, users } from "../db/schema";
+import { invites, playerGuardians, players, teamMembers, users } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { getMembership, getTeam, membershipCanManage } from "../lib/access";
 import { newId, randomToken, sha256Hex } from "../lib/crypto";
@@ -48,8 +48,17 @@ rosterRoutes.get("/:teamId/players", async (c) => {
     .select()
     .from(players)
     .where(eq(players.teamId, access.team.id));
+  const guardians = await db
+    .select()
+    .from(playerGuardians)
+    .where(eq(playerGuardians.teamId, access.team.id));
   return c.json({
-    players: rows,
+    players: rows.map((player) => ({
+      ...player,
+      guardianUserIds: guardians
+        .filter((row) => row.playerId === player.id)
+        .map((row) => row.userId),
+    })),
     canManage: membershipCanManage(access.membership),
   });
 });

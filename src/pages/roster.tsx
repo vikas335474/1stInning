@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useOutletContext, useParams } from "react-router-dom";
+import { Link, useOutletContext, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +41,9 @@ export function RosterPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [inviteRole, setInviteRole] = useState("parent");
   const [inviteEmail, setInviteEmail] = useState("");
+  const [invitePlayerId, setInvitePlayerId] = useState("");
+  const [linkPlayerId, setLinkPlayerId] = useState("");
+  const [linkParentId, setLinkParentId] = useState("");
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -118,6 +121,26 @@ export function RosterPage() {
     }
   }
 
+  async function linkParent(event: React.FormEvent) {
+    event.preventDefault();
+    if (!teamId || !linkPlayerId || !linkParentId) return;
+    setPending(true);
+    setError(null);
+    try {
+      await api(`/api/teams/${teamId}/players/${linkPlayerId}/guardians`, {
+        method: "POST",
+        body: JSON.stringify({ userId: linkParentId }),
+      });
+      setLinkPlayerId("");
+      setLinkParentId("");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not link that parent.");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function createInvite(event: React.FormEvent) {
     event.preventDefault();
     if (!teamId) return;
@@ -126,11 +149,16 @@ export function RosterPage() {
     try {
       const data = await api<{ inviteUrl: string; message: string }>(`/api/teams/${teamId}/invites`, {
         method: "POST",
-        body: JSON.stringify({ role: inviteRole, email: inviteEmail || undefined }),
+        body: JSON.stringify({
+          role: inviteRole,
+          email: inviteEmail || undefined,
+          playerId: invitePlayerId || undefined,
+        }),
       });
       setInviteUrl(data.inviteUrl);
       setInviteMessage(data.message);
       setInviteEmail("");
+      setInvitePlayerId("");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create the invite.");
     } finally {
@@ -175,19 +203,41 @@ export function RosterPage() {
                     </CardTitle>
                     <CardDescription>{player.position || "No position set"}</CardDescription>
                   </div>
-                  {canManage ? (
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" onClick={() => openEdit(player)}>
-                        Edit
-                      </Button>
-                      <Button size="sm" variant="destructive" onClick={() => void removePlayer(player)}>
-                        Remove
-                      </Button>
-                    </div>
-                  ) : null}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={<Link to={`/teams/${teamId}/roster/${player.id}/attendance`} />}
+                    >
+                      Attendance
+                    </Button>
+                    {canManage ? (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => openEdit(player)}>
+                          Edit
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => void removePlayer(player)}>
+                          Remove
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
               </CardHeader>
-              {player.notes ? <CardContent className="text-muted-foreground">{player.notes}</CardContent> : null}
+              {player.notes || (player.guardianUserIds && player.guardianUserIds.length > 0) ? (
+                <CardContent className="space-y-1 text-muted-foreground">
+                  {player.notes ? <p>{player.notes}</p> : null}
+                  {player.guardianUserIds && player.guardianUserIds.length > 0 ? (
+                    <p>
+                      Linked parent:{" "}
+                      {player.guardianUserIds
+                        .map((userId) => members.find((member) => member.userId === userId)?.name ?? "Parent")
+                        .join(", ")}
+                    </p>
+                  ) : null}
+                </CardContent>
+              ) : null}
             </Card>
           ))}
         </div>
@@ -210,6 +260,62 @@ export function RosterPage() {
           ))}
         </CardContent>
       </Card>
+
+      {canManage && members.some((member) => member.role === "parent") && players.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Link a parent to a player</CardTitle>
+            <CardDescription>
+              Linked parents can RSVP for that player. A parent invite can also carry the player link.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-3" onSubmit={(event) => void linkParent(event)}>
+              <div className="space-y-2">
+                <Label>Player</Label>
+                <Select value={linkPlayerId} onValueChange={(value) => setLinkPlayerId(String(value ?? ""))}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(value) => players.find((player) => player.id === value)?.name ?? "Choose a player"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {players.map((player) => (
+                      <SelectItem key={player.id} value={player.id}>
+                        {player.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Parent</Label>
+                <Select value={linkParentId} onValueChange={(value) => setLinkParentId(String(value ?? ""))}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(value) =>
+                        members.find((member) => member.userId === value)?.name ?? "Choose a parent"
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {members
+                      .filter((member) => member.role === "parent")
+                      .map((member) => (
+                        <SelectItem key={member.userId} value={member.userId}>
+                          {member.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" disabled={pending || !linkPlayerId || !linkParentId}>
+                Link parent
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {canManage ? (
         <Card>
@@ -252,6 +358,33 @@ export function RosterPage() {
                   placeholder="parent@example.com"
                 />
               </div>
+              {inviteRole !== "coach" && players.length > 0 ? (
+                <div className="space-y-2">
+                  <Label>Link to player (optional)</Label>
+                  <Select
+                    value={invitePlayerId || "none"}
+                    onValueChange={(value) => setInvitePlayerId(value === "none" ? "" : String(value ?? ""))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {(value) =>
+                          value && value !== "none"
+                            ? players.find((player) => player.id === value)?.name ?? "Player"
+                            : "No player link"
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No player link</SelectItem>
+                      {players.map((player) => (
+                        <SelectItem key={player.id} value={player.id}>
+                          {player.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
               <Button type="submit" disabled={pending}>
                 {pending ? "Creating invite…" : "Create invite"}
               </Button>

@@ -4,9 +4,12 @@ import { RequireAuth } from "@/components/require-auth";
 import { SessionProvider } from "@/lib/session";
 import { MagicConsumePage, MagicLinkPage, SignInPage, SignUpPage } from "@/pages/auth";
 import { CreateTeamPage } from "@/pages/create-team";
+import { EventPage } from "@/pages/event-page";
 import { InvitePage } from "@/pages/invite";
 import { LandingPage } from "@/pages/landing";
+import { PlayerAttendancePage } from "@/pages/player-attendance";
 import { RosterPage } from "@/pages/roster";
+import { SchedulePage } from "@/pages/schedule";
 import { ComingSoonPage, TeamHomePage, TeamLayout } from "@/pages/team-home";
 import { TeamsPage } from "@/pages/teams";
 
@@ -48,15 +51,9 @@ export default function App() {
             >
               <Route index element={<TeamHomePage />} />
               <Route path="roster" element={<RosterPage />} />
-              <Route
-                path="schedule"
-                element={
-                  <ComingSoonPage
-                    title="Schedule"
-                    body="Practices, matches, and recurring events land in the next milestone."
-                  />
-                }
-              />
+              <Route path="roster/:playerId/attendance" element={<PlayerAttendancePage />} />
+              <Route path="schedule" element={<SchedulePage />} />
+              <Route path="schedule/:eventId" element={<EventPage />} />
               <Route
                 path="insights"
                 element={

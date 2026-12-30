@@ -62,6 +62,58 @@ export type Player = {
   position: string | null;
   notes: string | null;
   userId: string | null;
+  guardianUserIds?: string[];
+};
+
+export type EventSummary = {
+  id: string;
+  teamId: string;
+  seriesId: string | null;
+  type: string | null;
+  typeLabel: string;
+  title: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  location: string | null;
+  notes: string | null;
+  status: string;
+  occurrenceIndex: number | null;
+  counts: { yes: number; no: number; maybe: number };
+};
+
+export type EventPlayerRow = {
+  playerId: string;
+  playerName: string;
+  jerseyNumber: string | null;
+  rsvp: { status: string | null; note: string | null; userId: string | null; updatedAt: string } | null;
+  attendance: string | null;
+  canRsvp: boolean;
+};
+
+export type EventDetail = {
+  event: EventSummary;
+  canManage: boolean;
+  myRsvp: { status: string | null; note: string | null } | null;
+  linkedPlayerIds: string[];
+  players: EventPlayerRow[];
+  members: { userId: string; name: string; role: string; rsvp: { status: string | null; note: string | null } | null }[];
+  unanswered: {
+    players: { id: string; name: string }[];
+    members: { userId: string; name: string; role: string }[];
+  };
+  notices: { id: string; message: string; dueAt: string }[];
+  reminder?: { stored: number; emailed: number; fallback: boolean; message: string };
+};
+
+export type AttendanceHistoryItem = {
+  id: string;
+  status: string | null;
+  eventId: string;
+  title: string | null;
+  type: string | null;
+  typeLabel: string;
+  startsAt: string | null;
+  eventStatus: string;
 };
 
 export type Member = {

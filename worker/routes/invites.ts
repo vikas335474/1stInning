@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { isTeamRole } from "../../shared/roles";
 import { sportDisplayName } from "../../shared/sports";
-import { invites, players, teamMembers, teams } from "../db/schema";
+import { invites, playerGuardians, players, teamMembers, teams } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { getMembership } from "../lib/access";
 import { newId, sha256Hex } from "../lib/crypto";
@@ -89,10 +89,33 @@ invitePublicRoutes.post("/:token/accept", async (c) => {
     });
   }
   if (loaded.invite.playerId) {
-    await db
-      .update(players)
-      .set({ userId: user.id, updatedAt: timestamp })
-      .where(and(eq(players.id, loaded.invite.playerId), eq(players.teamId, loaded.team.id)));
+    if (loaded.invite.role === "parent") {
+      const existingLink = await db
+        .select()
+        .from(playerGuardians)
+        .where(
+          and(
+            eq(playerGuardians.playerId, loaded.invite.playerId),
+            eq(playerGuardians.userId, user.id),
+          ),
+        )
+        .get();
+      if (!existingLink) {
+        await db.insert(playerGuardians).values({
+          id: newId(),
+          teamId: loaded.team.id,
+          playerId: loaded.invite.playerId,
+          userId: user.id,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        });
+      }
+    } else {
+      await db
+        .update(players)
+        .set({ userId: user.id, updatedAt: timestamp })
+        .where(and(eq(players.id, loaded.invite.playerId), eq(players.teamId, loaded.team.id)));
+    }
   }
   await db
     .update(invites)

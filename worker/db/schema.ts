@@ -160,6 +160,28 @@ export const featureFlags = sqliteTable("feature_flags", {
   updatedAt: text("updated_at").notNull(),
 });
 
+export const eventSeries = sqliteTable(
+  "event_series",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    location: text("location"),
+    notes: text("notes"),
+    startsAt: text("starts_at").notNull(),
+    endsAt: text("ends_at").notNull(),
+    recurrence: text("recurrence").notNull().default("weekly"),
+    untilAt: text("until_at"),
+    occurrenceCount: integer("occurrence_count"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [index("event_series_team_id_idx").on(table.teamId)],
+);
+
 export const events = sqliteTable(
   "events",
   {
@@ -167,15 +189,23 @@ export const events = sqliteTable(
     teamId: text("team_id")
       .notNull()
       .references(() => teams.id, { onDelete: "cascade" }),
+    seriesId: text("series_id").references(() => eventSeries.id, { onDelete: "set null" }),
     type: text("type"),
     title: text("title"),
     startsAt: text("starts_at"),
     endsAt: text("ends_at"),
     location: text("location"),
+    notes: text("notes"),
+    status: text("status").notNull().default("scheduled"),
+    occurrenceIndex: integer("occurrence_index"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
-  (table) => [index("events_team_id_idx").on(table.teamId)],
+  (table) => [
+    index("events_team_id_idx").on(table.teamId),
+    index("events_series_id_idx").on(table.seriesId),
+    index("events_team_starts_idx").on(table.teamId, table.startsAt),
+  ],
 );
 
 export const rsvps = sqliteTable(
@@ -187,12 +217,18 @@ export const rsvps = sqliteTable(
       .references(() => teams.id, { onDelete: "cascade" }),
     eventId: text("event_id").references(() => events.id, { onDelete: "cascade" }),
     userId: text("user_id").references(() => users.id),
+    playerId: text("player_id").references(() => players.id, { onDelete: "cascade" }),
+    respondentKey: text("respondent_key"),
     status: text("status"),
     note: text("note"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
-  (table) => [index("rsvps_team_id_idx").on(table.teamId)],
+  (table) => [
+    index("rsvps_team_id_idx").on(table.teamId),
+    index("rsvps_event_id_idx").on(table.eventId),
+    uniqueIndex("rsvps_event_respondent_idx").on(table.eventId, table.respondentKey),
+  ],
 );
 
 export const attendance = sqliteTable(
@@ -208,7 +244,68 @@ export const attendance = sqliteTable(
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
-  (table) => [index("attendance_team_id_idx").on(table.teamId)],
+  (table) => [
+    index("attendance_team_id_idx").on(table.teamId),
+    index("attendance_event_id_idx").on(table.eventId),
+    index("attendance_player_id_idx").on(table.playerId),
+    uniqueIndex("attendance_event_player_idx").on(table.eventId, table.playerId),
+  ],
+);
+
+export const playerGuardians = sqliteTable(
+  "player_guardians",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    playerId: text("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("player_guardians_team_id_idx").on(table.teamId),
+    index("player_guardians_user_id_idx").on(table.userId),
+    uniqueIndex("player_guardians_player_user_idx").on(table.playerId, table.userId),
+  ],
+);
+
+export const rsvpReminders = sqliteTable(
+  "rsvp_reminders",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    recipientUserId: text("recipient_user_id").references(() => users.id, { onDelete: "cascade" }),
+    recipientPlayerId: text("recipient_player_id").references(() => players.id, {
+      onDelete: "cascade",
+    }),
+    channel: text("channel").notNull().default("in_app"),
+    emailAttempted: integer("email_attempted").notNull().default(0),
+    emailSent: integer("email_sent").notNull().default(0),
+    status: text("status").notNull().default("open"),
+    message: text("message").notNull(),
+    dueAt: text("due_at").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("rsvp_reminders_team_id_idx").on(table.teamId),
+    index("rsvp_reminders_event_id_idx").on(table.eventId),
+    index("rsvp_reminders_recipient_user_id_idx").on(table.recipientUserId),
+  ],
 );
 
 export const messages = sqliteTable(

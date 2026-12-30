@@ -1,0 +1,524 @@
+import { useEffect, useState } from "react";
+import { Link, useOutletContext, useParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "@/components/status";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { api, ApiError, type EventDetail, type Team } from "@/lib/api";
+import { formatWhen, fromLocalInput, toLocalInput } from "@/lib/datetime";
+import { ATTENDANCE_STATUSES, eventTypeLabel, RSVP_STATUSES } from "../../shared/events";
+
+type TeamContext = { team: Team; canManage: boolean };
+
+function rsvpLabel(status: string) {
+  if (status === "yes") return "Yes";
+  if (status === "no") return "No";
+  return "Maybe";
+}
+
+function attendanceLabel(status: string) {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+export function EventPage() {
+  const { teamId, eventId } = useParams();
+  const { team } = useOutletContext<TeamContext>();
+  const [detail, setDetail] = useState<EventDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [playerNotes, setPlayerNotes] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({
+    type: "practice",
+    title: "",
+    startsAt: "",
+    endsAt: "",
+    location: "",
+    notes: "",
+    scope: "occurrence",
+  });
+
+  async function load() {
+    if (!teamId || !eventId) return;
+    setError(null);
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}`);
+      setDetail(data);
+      setNote(data.myRsvp?.note ?? "");
+      setEditForm({
+        type: data.event.type ?? "practice",
+        title: data.event.title ?? "",
+        startsAt: toLocalInput(data.event.startsAt),
+        endsAt: toLocalInput(data.event.endsAt),
+        location: data.event.location ?? "",
+        notes: data.event.notes ?? "",
+        scope: "occurrence",
+      });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not load this event.");
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [teamId, eventId]);
+
+  async function submitRsvp(status: string, playerId?: string) {
+    if (!teamId || !eventId) return;
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/rsvp`, {
+        method: "PUT",
+        body: JSON.stringify({
+          status,
+          note: playerId ? playerNotes[playerId] || undefined : note || undefined,
+          playerId,
+        }),
+      });
+      setDetail(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save the RSVP.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function saveEdit(submit: React.FormEvent) {
+    submit.preventDefault();
+    if (!teamId || !eventId) return;
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          type: editForm.type,
+          title: editForm.title,
+          startsAt: fromLocalInput(editForm.startsAt),
+          endsAt: fromLocalInput(editForm.endsAt),
+          location: editForm.location,
+          notes: editForm.notes,
+          scope: editForm.scope,
+        }),
+      });
+      setDetail(data);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not update the event.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function cancelEvent() {
+    if (!teamId || !eventId || !detail) return;
+    if (!confirm(`Cancel ${detail.event.title}? This occurrence will stay on the schedule as cancelled.`)) {
+      return;
+    }
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/cancel`, {
+        method: "POST",
+      });
+      setDetail(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not cancel the event.");
+    }
+  }
+
+  async function remind() {
+    if (!teamId || !eventId) return;
+    setPending(true);
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/reminders`, {
+        method: "POST",
+      });
+      setDetail(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send reminders.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function markAttendance(playerId: string, status: string | null) {
+    if (!teamId || !eventId) return;
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/attendance`, {
+        method: "PUT",
+        body: JSON.stringify({ marks: [{ playerId, status }] }),
+      });
+      setDetail(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save attendance.");
+    }
+  }
+
+  async function copyFromRsvp() {
+    if (!teamId || !eventId) return;
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/attendance/copy-rsvp`, {
+        method: "POST",
+      });
+      setDetail(data);
+      setNotice("Copied Yes as present and No as absent. Maybe and no-response stayed unmarked.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not copy attendance from RSVPs.");
+    }
+  }
+
+  if (error && !detail) {
+    return <ErrorState message={error} onRetry={() => void load()} />;
+  }
+  if (!detail) {
+    return <LoadingState label="Loading event…" />;
+  }
+
+  const cancelled = detail.event.status === "cancelled";
+
+  return (
+    <div className="space-y-5">
+      {error ? <ErrorState message={error} /> : null}
+      <p className="text-sm text-muted-foreground">
+        <Link className="underline" to={`/teams/${team.id}/schedule`}>
+          Schedule
+        </Link>
+      </p>
+      {detail.notices.map((notice) => (
+        <Alert key={notice.id}>
+          <AlertTitle>RSVP reminder</AlertTitle>
+          <AlertDescription>{notice.message}</AlertDescription>
+        </Alert>
+      ))}
+      {detail.reminder ? (
+        <Alert>
+          <AlertTitle>Reminders stored</AlertTitle>
+          <AlertDescription>{detail.reminder.message}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <CardTitle>{detail.event.title}</CardTitle>
+              <CardDescription>
+                {formatWhen(detail.event.startsAt)} – {formatWhen(detail.event.endsAt)}
+                {detail.event.location ? ` · ${detail.event.location}` : ""}
+              </CardDescription>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <Badge variant="secondary">{detail.event.typeLabel}</Badge>
+              {cancelled ? <Badge variant="destructive">Cancelled</Badge> : null}
+              {detail.event.seriesId ? <Badge variant="outline">Weekly series</Badge> : null}
+            </div>
+          </div>
+        </CardHeader>
+        {detail.event.notes ? <CardContent>{detail.event.notes}</CardContent> : null}
+      </Card>
+
+      {detail.canManage && !cancelled ? (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setEditing((value) => !value)}>
+            {editing ? "Close editor" : "Edit event"}
+          </Button>
+          <Button variant="destructive" onClick={() => void cancelEvent()}>
+            Cancel this date
+          </Button>
+        </div>
+      ) : null}
+
+      {editing && detail.canManage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Edit event</CardTitle>
+            <CardDescription>
+              Change this date, or update the title, type, location, and notes for this date and later dates in
+              the series. Start and end times stay per occurrence.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-3" onSubmit={(submit) => void saveEdit(submit)}>
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select
+                  value={editForm.type}
+                  onValueChange={(value) => setEditForm({ ...editForm, type: String(value ?? "practice") })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(value) => eventTypeLabel(String(value ?? "practice"), team.sport)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="practice">{team.labels.practice}</SelectItem>
+                    <SelectItem value="match">{team.labels.match}</SelectItem>
+                    <SelectItem value="tournament">Tournament</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-title">Title</Label>
+                <Input
+                  id="edit-title"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  required
+                />
+              </div>
+              {editForm.scope === "occurrence" ? (
+                <div className="grid gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-start">Start</Label>
+                    <Input
+                      id="edit-start"
+                      type="datetime-local"
+                      value={editForm.startsAt}
+                      onChange={(e) => setEditForm({ ...editForm, startsAt: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-end">End</Label>
+                    <Input
+                      id="edit-end"
+                      type="datetime-local"
+                      value={editForm.endsAt}
+                      onChange={(e) => setEditForm({ ...editForm, endsAt: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+              ) : null}
+              <div className="space-y-2">
+                <Label htmlFor="edit-location">Location</Label>
+                <Input
+                  id="edit-location"
+                  value={editForm.location}
+                  onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-notes">Notes</Label>
+                <Textarea
+                  id="edit-notes"
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                />
+              </div>
+              {detail.event.seriesId ? (
+                <div className="space-y-2">
+                  <Label>Apply to</Label>
+                  <Select
+                    value={editForm.scope}
+                    onValueChange={(value) =>
+                      setEditForm({ ...editForm, scope: String(value ?? "occurrence") })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {(value) => (value === "series" ? "This date and later dates" : "This date only")}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="occurrence">This date only</SelectItem>
+                      <SelectItem value="series">This date and later dates</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              <Button type="submit" disabled={pending}>
+                {pending ? "Saving…" : "Save changes"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>RSVP</CardTitle>
+          <CardDescription>
+            Yes {detail.event.counts.yes} · No {detail.event.counts.no} · Maybe {detail.event.counts.maybe}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!cancelled ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Your availability</p>
+              <div className="flex flex-wrap gap-2">
+                {RSVP_STATUSES.map((status) => (
+                  <Button
+                    key={status}
+                    variant={detail.myRsvp?.status === status ? "default" : "outline"}
+                    disabled={pending}
+                    onClick={() => void submitRsvp(status)}
+                  >
+                    {rsvpLabel(status)}
+                  </Button>
+                ))}
+              </div>
+              <Textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Optional note, such as arriving late"
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">RSVP is closed because this date was cancelled.</p>
+          )}
+
+          {!cancelled
+            ? detail.players
+                .filter((player) => player.canRsvp || detail.canManage)
+                .map((player) => (
+              <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
+                <p className="text-sm font-medium">
+                  {player.canRsvp ? `RSVP for ${player.playerName}` : `Record RSVP for ${player.playerName}`}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {RSVP_STATUSES.map((status) => (
+                    <Button
+                      key={status}
+                      size="sm"
+                      variant={player.rsvp?.status === status ? "default" : "outline"}
+                      disabled={pending || cancelled}
+                      onClick={() => void submitRsvp(status, player.playerId)}
+                    >
+                      {rsvpLabel(status)}
+                    </Button>
+                  ))}
+                </div>
+                <Input
+                  value={playerNotes[player.playerId] ?? player.rsvp?.note ?? ""}
+                  onChange={(e) =>
+                    setPlayerNotes({ ...playerNotes, [player.playerId]: e.target.value })
+                  }
+                  placeholder="Optional note for this player"
+                />
+              </div>
+                ))
+            : null}
+        </CardContent>
+      </Card>
+
+      {detail.canManage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Who has not responded</CardTitle>
+            <CardDescription>Players and team members without an RSVP for this date.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {detail.unanswered.players.length === 0 && detail.unanswered.members.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Everyone has responded.</p>
+            ) : (
+              <>
+                {detail.unanswered.players.map((player) => (
+                  <p key={player.id} className="text-sm">
+                    {player.name} · player
+                  </p>
+                ))}
+                {detail.unanswered.members.map((member) => (
+                  <p key={member.userId} className="text-sm">
+                    {member.name} · {member.role}
+                  </p>
+                ))}
+              </>
+            )}
+            {!cancelled ? (
+              <Button variant="outline" disabled={pending} onClick={() => void remind()}>
+                Remind people who have not responded
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Player RSVPs</CardTitle>
+          <CardDescription>One RSVP per player for this occurrence.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {detail.players.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Add players on the roster to collect RSVPs.</p>
+          ) : (
+            detail.players.map((player) => (
+              <div key={player.playerId} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+                <div>
+                  <p className="font-medium">{player.playerName}</p>
+                  {player.rsvp?.note ? (
+                    <p className="text-xs text-muted-foreground">{player.rsvp.note}</p>
+                  ) : null}
+                </div>
+                <Badge variant={player.rsvp ? "secondary" : "outline"}>
+                  {player.rsvp?.status ? rsvpLabel(player.rsvp.status) : "No response"}
+                </Badge>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      {detail.canManage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Attendance</CardTitle>
+            <CardDescription>
+              Mark Present, Absent, Late, or Excused. Copy from RSVP marks Yes as present and No as absent.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {notice ? (
+              <Alert>
+                <AlertTitle>Attendance updated</AlertTitle>
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            ) : null}
+            <Button variant="outline" onClick={() => void copyFromRsvp()}>
+              Copy from RSVP
+            </Button>
+            {detail.players.map((player) => (
+              <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium">{player.playerName}</p>
+                  <Badge variant="outline">
+                    {player.attendance ? attendanceLabel(player.attendance) : "Unmarked"}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ATTENDANCE_STATUSES.map((status) => (
+                    <Button
+                      key={status}
+                      size="sm"
+                      variant={player.attendance === status ? "default" : "outline"}
+                      onClick={() => void markAttendance(player.playerId, status)}
+                    >
+                      {attendanceLabel(status)}
+                    </Button>
+                  ))}
+                  <Button size="sm" variant="ghost" onClick={() => void markAttendance(player.playerId, null)}>
+                    Clear
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

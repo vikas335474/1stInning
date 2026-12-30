@@ -79,7 +79,7 @@ export function TeamsPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="text-muted-foreground">
-                  Next up: {team.labels.practicePlural.toLowerCase()} and {team.labels.matchPlural.toLowerCase()} arrive with the schedule.
+                  Open the team to see upcoming {team.labels.practicePlural.toLowerCase()} and {team.labels.matchPlural.toLowerCase()}.
                 </CardContent>
               </Card>
             </Link>

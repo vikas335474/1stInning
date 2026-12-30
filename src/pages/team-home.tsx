@@ -76,7 +76,7 @@ export function TeamLayout() {
         ))}
       </nav>
       <Outlet context={{ team, canManage }} />
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-2 sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
         <div className="mx-auto flex max-w-lg justify-around">
           {tabs.map((tab) => (
             <NavLink
@@ -125,10 +125,15 @@ export function TeamHomePage() {
       <Card>
         <CardHeader>
           <CardTitle>{team.labels.practicePlural} and {team.labels.matchPlural}</CardTitle>
-          <CardDescription>Schedule, RSVP, and attendance come in the next milestone.</CardDescription>
+          <CardDescription>Upcoming dates, RSVP, and attendance for this team.</CardDescription>
         </CardHeader>
-        <CardContent className="text-muted-foreground">
-          This team will use “{team.labels.practice}” and “{team.labels.match}” labels for {team.sportName}.
+        <CardContent className="space-y-3">
+          <p className="text-muted-foreground">
+            This team uses “{team.labels.practice}” and “{team.labels.match}” labels for {team.sportName}.
+          </p>
+          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/schedule`} />}>
+            Open schedule
+          </Button>
         </CardContent>
       </Card>
     </div>

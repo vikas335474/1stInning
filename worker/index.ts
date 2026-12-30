@@ -4,6 +4,7 @@ import { featureFlags } from "./db/schema";
 import type { Env, PublicUser } from "./env";
 import { csrfRejected } from "./lib/csrf";
 import { authRoutes } from "./routes/auth";
+import { eventRoutes } from "./routes/events";
 import { invitePublicRoutes } from "./routes/invites";
 import { rosterRoutes } from "./routes/roster";
 import { teamRoutes } from "./routes/teams";
@@ -32,6 +33,7 @@ app.get("/api/feature-flags", async (c) => {
 app.route("/api/auth", authRoutes);
 app.route("/api/teams", teamRoutes);
 app.route("/api/teams", rosterRoutes);
+app.route("/api/teams", eventRoutes);
 app.route("/api/invites", invitePublicRoutes);
 
 app.notFound((c) => {

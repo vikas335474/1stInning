@@ -1,0 +1,891 @@
+import { and, eq, gte, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import { Hono } from "hono";
+import {
+  eventTypeLabel,
+  isAttendanceStatus,
+  isEventType,
+  isRsvpStatus,
+  playerRespondentKey,
+  selfRespondentKey,
+} from "../../shared/events";
+import { sportLabels } from "../../shared/sports";
+import {
+  attendance,
+  eventSeries,
+  events,
+  playerGuardians,
+  players,
+  rsvpReminders,
+  rsvps,
+  teamMembers,
+  users,
+} from "../db/schema";
+import type { Env, PublicUser } from "../env";
+import { getMembership, getTeam, membershipCanManage } from "../lib/access";
+import { newId } from "../lib/crypto";
+import { sendEmail } from "../lib/email";
+import { linkedPlayerIds, userCanRsvpForPlayer } from "../lib/guardians";
+import { parseIso, parseOccurrenceCount, weeklyOccurrenceStarts } from "../lib/recurrence";
+import { getSessionUser } from "../lib/session";
+import { nowIso } from "../lib/time";
+import { optionalString, readJson, requiredString } from "../lib/validate";
+
+type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
+
+export const eventRoutes = new Hono<AppEnv>();
+
+eventRoutes.use("*", async (c, next) => {
+  const user = await getSessionUser(c.env, c.req.raw);
+  if (!user) {
+    return c.json({ error: "Sign in to continue." }, 401);
+  }
+  c.set("user", user);
+  await next();
+});
+
+async function requireMember(c: { env: Env; get: (key: "user") => PublicUser | null }, teamId: string) {
+  const user = c.get("user");
+  if (!user) {
+    return { error: "Sign in to continue.", status: 401 as const };
+  }
+  const team = await getTeam(c.env, teamId);
+  const membership = await getMembership(c.env, teamId, user.id);
+  if (!team || !membership) {
+    return { error: "Team not found.", status: 404 as const };
+  }
+  return { user, team, membership };
+}
+
+function serializeEvent(
+  event: typeof events.$inferSelect,
+  sport: string,
+  counts?: { yes: number; no: number; maybe: number },
+) {
+  return {
+    id: event.id,
+    teamId: event.teamId,
+    seriesId: event.seriesId,
+    type: event.type,
+    typeLabel: eventTypeLabel(event.type ?? "", sport),
+    title: event.title,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+    location: event.location,
+    notes: event.notes,
+    status: event.status,
+    occurrenceIndex: event.occurrenceIndex,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt,
+    counts: counts ?? { yes: 0, no: 0, maybe: 0 },
+  };
+}
+
+async function loadEvent(env: Env, teamId: string, eventId: string) {
+  const db = drizzle(env.DB);
+  return db
+    .select()
+    .from(events)
+    .where(and(eq(events.id, eventId), eq(events.teamId, teamId)))
+    .get();
+}
+
+async function rsvpCounts(env: Env, eventIds: string[]) {
+  const empty = { yes: 0, no: 0, maybe: 0 };
+  const map = new Map<string, { yes: number; no: number; maybe: number }>();
+  for (const id of eventIds) {
+    map.set(id, { ...empty });
+  }
+  if (eventIds.length === 0) {
+    return map;
+  }
+  const db = drizzle(env.DB);
+  const rows = await db.select().from(rsvps).where(inArray(rsvps.eventId, eventIds));
+  for (const row of rows) {
+    if (!row.eventId || !row.status || !isRsvpStatus(row.status)) continue;
+    const counts = map.get(row.eventId);
+    if (!counts) continue;
+    counts[row.status] += 1;
+  }
+  return map;
+}
+
+eventRoutes.get("/:teamId/events", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  const includePast = c.req.query("includePast") === "1";
+  const db = drizzle(c.env.DB);
+  const cutoff = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+  const rows = includePast
+    ? await db.select().from(events).where(eq(events.teamId, access.team.id))
+    : await db
+        .select()
+        .from(events)
+        .where(and(eq(events.teamId, access.team.id), gte(events.startsAt, cutoff)));
+  rows.sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
+  const counts = await rsvpCounts(
+    c.env,
+    rows.map((row) => row.id),
+  );
+  const reminderRows = await db
+    .select()
+    .from(rsvpReminders)
+    .where(
+      and(
+        eq(rsvpReminders.teamId, access.team.id),
+        eq(rsvpReminders.recipientUserId, access.user.id),
+        eq(rsvpReminders.status, "open"),
+      ),
+    );
+  return c.json({
+    events: rows.map((row) => serializeEvent(row, access.team.sport, counts.get(row.id))),
+    canManage: membershipCanManage(access.membership),
+    labels: sportLabels(access.team.sport),
+    notices: reminderRows.map((row) => ({
+      id: row.id,
+      eventId: row.eventId,
+      message: row.message,
+      dueAt: row.dueAt,
+    })),
+  });
+});
+
+eventRoutes.post("/:teamId/events", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can create events." }, 403);
+  }
+  const body = await readJson(c.req.raw);
+  const type = typeof body.type === "string" ? body.type : "";
+  const title = requiredString(body.title, 80);
+  const startsAt = parseIso(body.startsAt);
+  const endsAt = parseIso(body.endsAt);
+  const location = optionalString(body.location, 120);
+  const notes = optionalString(body.notes, 500);
+  if (!isEventType(type) || !title || !startsAt || !endsAt) {
+    return c.json({ error: "Enter a type, title, start, and end for the event." }, 400);
+  }
+  if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+    return c.json({ error: "The end time must be after the start time." }, 400);
+  }
+
+  const recurrence = body.recurrence === "weekly" ? "weekly" : "none";
+  const untilAt = body.untilAt == null || body.untilAt === "" ? null : parseIso(body.untilAt);
+  const occurrenceCount = parseOccurrenceCount(body.occurrenceCount);
+  if (body.untilAt && !untilAt) {
+    return c.json({ error: "Enter a valid end date for the weekly series." }, 400);
+  }
+  if (body.occurrenceCount != null && body.occurrenceCount !== "" && occurrenceCount == null) {
+    return c.json({ error: "Occurrence count must be a whole number from 1 to 52." }, 400);
+  }
+  if (recurrence === "weekly" && !untilAt && occurrenceCount == null) {
+    return c.json({ error: "Weekly events need an end date or an occurrence count." }, 400);
+  }
+
+  const timestamp = nowIso();
+  const db = drizzle(c.env.DB);
+  const duration = Date.parse(endsAt) - Date.parse(startsAt);
+  const starts =
+    recurrence === "weekly"
+      ? weeklyOccurrenceStarts(startsAt, untilAt, occurrenceCount)
+      : [startsAt];
+  if (starts.length === 0) {
+    return c.json({ error: "That weekly series does not produce any dates." }, 400);
+  }
+
+  let seriesId: string | null = null;
+  if (recurrence === "weekly") {
+    seriesId = newId();
+    await db.insert(eventSeries).values({
+      id: seriesId,
+      teamId: access.team.id,
+      type,
+      title,
+      location,
+      notes,
+      startsAt,
+      endsAt,
+      recurrence: "weekly",
+      untilAt,
+      occurrenceCount: occurrenceCount ?? starts.length,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+
+  const created = [];
+  for (let index = 0; index < starts.length; index += 1) {
+    const occurrenceStart = starts[index]!;
+    const occurrenceEnd = new Date(Date.parse(occurrenceStart) + duration).toISOString();
+    const event = {
+      id: newId(),
+      teamId: access.team.id,
+      seriesId,
+      type,
+      title,
+      startsAt: occurrenceStart,
+      endsAt: occurrenceEnd,
+      location,
+      notes,
+      status: "scheduled",
+      occurrenceIndex: recurrence === "weekly" ? index : null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    await db.insert(events).values(event);
+    created.push(event);
+  }
+
+  return c.json(
+    {
+      event: serializeEvent(created[0]!, access.team.sport),
+      events: created.map((row) => serializeEvent(row, access.team.sport)),
+      seriesId,
+    },
+    201,
+  );
+});
+
+async function eventDetail(
+  env: Env,
+  access: {
+    user: PublicUser;
+    team: NonNullable<Awaited<ReturnType<typeof getTeam>>>;
+    membership: { role: string };
+  },
+  eventId: string,
+) {
+  const event = await loadEvent(env, access.team.id, eventId);
+  if (!event) {
+    return null;
+  }
+  const db = drizzle(env.DB);
+  const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
+  const members = await db
+    .select({
+      userId: teamMembers.userId,
+      role: teamMembers.role,
+      name: users.name,
+      email: users.email,
+    })
+    .from(teamMembers)
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(and(eq(teamMembers.teamId, access.team.id), eq(teamMembers.status, "active")));
+  const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
+  const attendanceRows = await db.select().from(attendance).where(eq(attendance.eventId, event.id));
+  const guardians = await db
+    .select()
+    .from(playerGuardians)
+    .where(eq(playerGuardians.teamId, access.team.id));
+  const counts = (await rsvpCounts(env, [event.id])).get(event.id);
+  const linked = await linkedPlayerIds(env, access.team.id, access.user.id);
+  const mySelf = rsvpRows.find((row) => row.respondentKey === selfRespondentKey(access.user.id));
+  const playerRsvps = roster.map((player) => {
+    const rsvp = rsvpRows.find((row) => row.respondentKey === playerRespondentKey(player.id));
+    const mark = attendanceRows.find((row) => row.playerId === player.id);
+    return {
+      playerId: player.id,
+      playerName: player.name,
+      jerseyNumber: player.jerseyNumber,
+      rsvp: rsvp
+        ? { status: rsvp.status, note: rsvp.note, userId: rsvp.userId, updatedAt: rsvp.updatedAt }
+        : null,
+      attendance: mark?.status ?? null,
+      canRsvp: linked.includes(player.id),
+    };
+  });
+  const respondedPlayerIds = new Set(
+    rsvpRows.filter((row) => row.playerId).map((row) => row.playerId),
+  );
+  const respondedUserIds = new Set(
+    rsvpRows.filter((row) => row.respondentKey?.startsWith("user:")).map((row) => row.userId),
+  );
+  const unansweredPlayers = roster
+    .filter((player) => !respondedPlayerIds.has(player.id))
+    .map((player) => ({ id: player.id, name: player.name }));
+  const unansweredMembers = members
+    .filter((member) => !respondedUserIds.has(member.userId))
+    .map((member) => ({ userId: member.userId, name: member.name, role: member.role }));
+  const notices = await db
+    .select()
+    .from(rsvpReminders)
+    .where(
+      and(
+        eq(rsvpReminders.eventId, event.id),
+        eq(rsvpReminders.recipientUserId, access.user.id),
+        eq(rsvpReminders.status, "open"),
+      ),
+    );
+
+  return {
+    event: serializeEvent(event, access.team.sport, counts),
+    canManage: access.membership.role === "owner" || access.membership.role === "coach",
+    myRsvp: mySelf ? { status: mySelf.status, note: mySelf.note } : null,
+    linkedPlayerIds: linked,
+    players: playerRsvps,
+    members: members.map((member) => {
+      const rsvp = rsvpRows.find((row) => row.respondentKey === selfRespondentKey(member.userId));
+      return {
+        userId: member.userId,
+        name: member.name,
+        role: member.role,
+        rsvp: rsvp ? { status: rsvp.status, note: rsvp.note } : null,
+      };
+    }),
+    unanswered: {
+      players: unansweredPlayers,
+      members: unansweredMembers,
+    },
+    notices: notices.map((row) => ({ id: row.id, message: row.message, dueAt: row.dueAt })),
+    guardians: guardians.map((row) => ({ playerId: row.playerId, userId: row.userId })),
+  };
+}
+
+eventRoutes.get("/:teamId/events/:eventId", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  const detail = await eventDetail(c.env, access, c.req.param("eventId"));
+  if (!detail) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  return c.json(detail);
+});
+
+eventRoutes.patch("/:teamId/events/:eventId", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can edit events." }, 403);
+  }
+  const existing = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!existing) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  if (existing.status === "cancelled") {
+    return c.json({ error: "Cancelled events cannot be edited." }, 409);
+  }
+  const body = await readJson(c.req.raw);
+  const type = body.type == null ? existing.type : body.type;
+  const title = body.title == null ? existing.title : requiredString(body.title, 80);
+  const startsAt = body.startsAt == null ? existing.startsAt : parseIso(body.startsAt);
+  const endsAt = body.endsAt == null ? existing.endsAt : parseIso(body.endsAt);
+  const location = body.location === undefined ? existing.location : optionalString(body.location, 120);
+  const notes = body.notes === undefined ? existing.notes : optionalString(body.notes, 500);
+  const scope = body.scope === "series" ? "series" : "occurrence";
+  if (typeof type !== "string" || !isEventType(type) || !title || !startsAt || !endsAt) {
+    return c.json({ error: "Enter a type, title, start, and end for the event." }, 400);
+  }
+  if (Date.parse(endsAt) <= Date.parse(startsAt)) {
+    return c.json({ error: "The end time must be after the start time." }, 400);
+  }
+  const db = drizzle(c.env.DB);
+  const timestamp = nowIso();
+  if (scope === "series" && existing.seriesId) {
+    const future = await db
+      .select()
+      .from(events)
+      .where(and(eq(events.teamId, access.team.id), eq(events.seriesId, existing.seriesId)));
+    for (const row of future) {
+      if (row.status === "cancelled") continue;
+      if (String(row.startsAt) < String(existing.startsAt)) continue;
+      await db
+        .update(events)
+        .set({
+          type,
+          title,
+          location,
+          notes,
+          updatedAt: timestamp,
+        })
+        .where(and(eq(events.id, row.id), eq(events.teamId, access.team.id)));
+    }
+    await db
+      .update(eventSeries)
+      .set({ type, title, location, notes, updatedAt: timestamp })
+      .where(and(eq(eventSeries.id, existing.seriesId), eq(eventSeries.teamId, access.team.id)));
+  } else {
+    await db
+      .update(events)
+      .set({
+        type,
+        title,
+        startsAt,
+        endsAt,
+        location,
+        notes,
+        updatedAt: timestamp,
+      })
+      .where(and(eq(events.id, existing.id), eq(events.teamId, access.team.id)));
+  }
+  const detail = await eventDetail(c.env, access, existing.id);
+  return c.json(detail);
+});
+
+eventRoutes.post("/:teamId/events/:eventId/cancel", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can cancel events." }, 403);
+  }
+  const existing = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!existing) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  const db = drizzle(c.env.DB);
+  await db
+    .update(events)
+    .set({ status: "cancelled", updatedAt: nowIso() })
+    .where(and(eq(events.id, existing.id), eq(events.teamId, access.team.id)));
+  const detail = await eventDetail(c.env, access, existing.id);
+  return c.json(detail);
+});
+
+async function upsertRsvp(
+  env: Env,
+  input: {
+    teamId: string;
+    eventId: string;
+    userId: string;
+    playerId: string | null;
+    respondentKey: string;
+    status: string;
+    note: string | null;
+  },
+) {
+  const db = drizzle(env.DB);
+  const existing = await db
+    .select()
+    .from(rsvps)
+    .where(and(eq(rsvps.eventId, input.eventId), eq(rsvps.respondentKey, input.respondentKey)))
+    .get();
+  const timestamp = nowIso();
+  if (existing) {
+    await db
+      .update(rsvps)
+      .set({
+        userId: input.userId,
+        playerId: input.playerId,
+        status: input.status,
+        note: input.note ?? existing.note,
+        updatedAt: timestamp,
+      })
+      .where(and(eq(rsvps.id, existing.id), eq(rsvps.teamId, input.teamId)));
+    return { ...existing, ...input, updatedAt: timestamp };
+  }
+  const row = {
+    id: newId(),
+    teamId: input.teamId,
+    eventId: input.eventId,
+    userId: input.userId,
+    playerId: input.playerId,
+    respondentKey: input.respondentKey,
+    status: input.status,
+    note: input.note,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  await db.insert(rsvps).values(row);
+  return row;
+}
+
+eventRoutes.put("/:teamId/events/:eventId/rsvp", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  const event = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!event) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  if (event.status === "cancelled") {
+    return c.json({ error: "This event was cancelled." }, 409);
+  }
+  const body = await readJson(c.req.raw);
+  const status = typeof body.status === "string" ? body.status : "";
+  if (!isRsvpStatus(status)) {
+    return c.json({ error: "Choose Yes, No, or Maybe." }, 400);
+  }
+  const note = optionalString(body.note, 240);
+  const playerId = optionalString(body.playerId, 80);
+  if (playerId) {
+    const db = drizzle(c.env.DB);
+    const player = await db
+      .select()
+      .from(players)
+      .where(and(eq(players.id, playerId), eq(players.teamId, access.team.id)))
+      .get();
+    if (!player) {
+      return c.json({ error: "That player is not on this roster." }, 404);
+    }
+    const allowed = await userCanRsvpForPlayer(c.env, access.team.id, access.user.id, playerId);
+    const coach = membershipCanManage(access.membership);
+    if (!allowed && !coach) {
+      return c.json({ error: "You can only RSVP for yourself or a linked player." }, 403);
+    }
+    await upsertRsvp(c.env, {
+      teamId: access.team.id,
+      eventId: event.id,
+      userId: access.user.id,
+      playerId,
+      respondentKey: playerRespondentKey(playerId),
+      status,
+      note,
+    });
+  } else {
+    await upsertRsvp(c.env, {
+      teamId: access.team.id,
+      eventId: event.id,
+      userId: access.user.id,
+      playerId: null,
+      respondentKey: selfRespondentKey(access.user.id),
+      status,
+      note,
+    });
+  }
+  const db = drizzle(c.env.DB);
+  await db
+    .update(rsvpReminders)
+    .set({ status: "dismissed", updatedAt: nowIso() })
+    .where(
+      and(
+        eq(rsvpReminders.eventId, event.id),
+        eq(rsvpReminders.recipientUserId, access.user.id),
+        eq(rsvpReminders.status, "open"),
+      ),
+    );
+  const detail = await eventDetail(c.env, access, event.id);
+  return c.json(detail);
+});
+
+eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can send RSVP reminders." }, 403);
+  }
+  const event = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!event) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  if (event.status === "cancelled") {
+    return c.json({ error: "This event was cancelled." }, 409);
+  }
+  const db = drizzle(c.env.DB);
+  const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
+  const members = await db
+    .select({
+      userId: teamMembers.userId,
+      name: users.name,
+      email: users.email,
+    })
+    .from(teamMembers)
+    .innerJoin(users, eq(users.id, teamMembers.userId))
+    .where(and(eq(teamMembers.teamId, access.team.id), eq(teamMembers.status, "active")));
+  const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
+  const guardians = await db
+    .select()
+    .from(playerGuardians)
+    .where(eq(playerGuardians.teamId, access.team.id));
+  const respondedPlayers = new Set(rsvpRows.filter((row) => row.playerId).map((row) => row.playerId));
+  const respondedUsers = new Set(
+    rsvpRows.filter((row) => row.respondentKey?.startsWith("user:")).map((row) => row.userId),
+  );
+
+  const recipients = new Map<string, { userId: string; email: string; playerId: string | null }>();
+  for (const member of members) {
+    if (member.userId === access.user.id) continue;
+    if (!respondedUsers.has(member.userId)) {
+      recipients.set(member.userId, { userId: member.userId, email: member.email, playerId: null });
+    }
+  }
+  for (const player of roster) {
+    if (respondedPlayers.has(player.id)) continue;
+    const linkedUsers = [
+      player.userId,
+      ...guardians.filter((row) => row.playerId === player.id).map((row) => row.userId),
+    ].filter((value): value is string => Boolean(value));
+    for (const userId of linkedUsers) {
+      if (userId === access.user.id) continue;
+      const member = members.find((row) => row.userId === userId);
+      if (!member) continue;
+      recipients.set(userId, { userId, email: member.email, playerId: player.id });
+    }
+  }
+
+  const timestamp = nowIso();
+  const message = `Please RSVP for ${event.title ?? "the upcoming event"} on ${access.team.name}.`;
+  let emailed = 0;
+  let stored = 0;
+  for (const recipient of recipients.values()) {
+    let emailSent = false;
+    const attempted = Boolean(recipient.email);
+    if (recipient.email) {
+      emailSent = await sendEmail(c.env, {
+        to: recipient.email,
+        subject: `RSVP reminder: ${event.title ?? access.team.name}`,
+        text: message,
+      });
+      if (emailSent) emailed += 1;
+    }
+    await db.insert(rsvpReminders).values({
+      id: newId(),
+      teamId: access.team.id,
+      eventId: event.id,
+      createdBy: access.user.id,
+      recipientUserId: recipient.userId,
+      recipientPlayerId: recipient.playerId,
+      channel: emailSent ? "email" : "in_app",
+      emailAttempted: attempted ? 1 : 0,
+      emailSent: emailSent ? 1 : 0,
+      status: "open",
+      message,
+      dueAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    stored += 1;
+  }
+
+  if (stored === 0) {
+    await db.insert(rsvpReminders).values({
+      id: newId(),
+      teamId: access.team.id,
+      eventId: event.id,
+      createdBy: access.user.id,
+      recipientUserId: null,
+      recipientPlayerId: null,
+      channel: "in_app",
+      emailAttempted: 0,
+      emailSent: 0,
+      status: "open",
+      message: `No linked accounts still need an RSVP for ${event.title ?? "this event"}. Unlinked players are listed on the event page.`,
+      dueAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+
+  const detail = await eventDetail(c.env, access, event.id);
+  return c.json({
+    ...detail,
+    reminder: {
+      stored,
+      emailed,
+      fallback: emailed === 0,
+      message:
+        emailed > 0
+          ? `Reminders sent by email to ${emailed} people. In-app notices were stored as well.`
+          : "Email could not be sent. In-app notices are showing on the team and event pages.",
+    },
+  });
+});
+
+eventRoutes.put("/:teamId/events/:eventId/attendance", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can mark attendance." }, 403);
+  }
+  const event = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!event) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  const body = await readJson(c.req.raw);
+  const marks = Array.isArray(body.marks) ? body.marks : [];
+  const db = drizzle(c.env.DB);
+  const timestamp = nowIso();
+  for (const raw of marks) {
+    if (!raw || typeof raw !== "object") continue;
+    const mark = raw as Record<string, unknown>;
+    const playerId = optionalString(mark.playerId, 80);
+    if (!playerId) continue;
+    const player = await db
+      .select()
+      .from(players)
+      .where(and(eq(players.id, playerId), eq(players.teamId, access.team.id)))
+      .get();
+    if (!player) {
+      return c.json({ error: "That player is not on this roster." }, 404);
+    }
+    const existing = await db
+      .select()
+      .from(attendance)
+      .where(and(eq(attendance.eventId, event.id), eq(attendance.playerId, playerId)))
+      .get();
+    if (mark.status == null || mark.status === "") {
+      if (existing) {
+        await db
+          .delete(attendance)
+          .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
+      }
+      continue;
+    }
+    if (typeof mark.status !== "string" || !isAttendanceStatus(mark.status)) {
+      return c.json({ error: "Attendance must be Present, Absent, Late, or Excused." }, 400);
+    }
+    if (existing) {
+      await db
+        .update(attendance)
+        .set({ status: mark.status, updatedAt: timestamp })
+        .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
+    } else {
+      await db.insert(attendance).values({
+        id: newId(),
+        teamId: access.team.id,
+        eventId: event.id,
+        playerId,
+        status: mark.status,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+    }
+  }
+  const detail = await eventDetail(c.env, access, event.id);
+  return c.json(detail);
+});
+
+eventRoutes.post("/:teamId/events/:eventId/attendance/copy-rsvp", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can mark attendance." }, 403);
+  }
+  const event = await loadEvent(c.env, access.team.id, c.req.param("eventId"));
+  if (!event) {
+    return c.json({ error: "Event not found." }, 404);
+  }
+  const db = drizzle(c.env.DB);
+  const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
+  const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
+  const timestamp = nowIso();
+  for (const player of roster) {
+    const rsvp = rsvpRows.find((row) => row.respondentKey === playerRespondentKey(player.id));
+    if (!rsvp || (rsvp.status !== "yes" && rsvp.status !== "no")) {
+      continue;
+    }
+    const status = rsvp.status === "yes" ? "present" : "absent";
+    const existing = await db
+      .select()
+      .from(attendance)
+      .where(and(eq(attendance.eventId, event.id), eq(attendance.playerId, player.id)))
+      .get();
+    if (existing) {
+      await db
+        .update(attendance)
+        .set({ status, updatedAt: timestamp })
+        .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
+    } else {
+      await db.insert(attendance).values({
+        id: newId(),
+        teamId: access.team.id,
+        eventId: event.id,
+        playerId: player.id,
+        status,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+    }
+  }
+  const detail = await eventDetail(c.env, access, event.id);
+  return c.json(detail);
+});
+
+eventRoutes.get("/:teamId/players/:playerId/attendance", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  const db = drizzle(c.env.DB);
+  const player = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.id, c.req.param("playerId")), eq(players.teamId, access.team.id)))
+    .get();
+  if (!player) {
+    return c.json({ error: "Player not found." }, 404);
+  }
+  const rows = await db
+    .select({
+      attendance,
+      event: events,
+    })
+    .from(attendance)
+    .innerJoin(events, eq(events.id, attendance.eventId))
+    .where(and(eq(attendance.teamId, access.team.id), eq(attendance.playerId, player.id)));
+  rows.sort((a, b) => String(b.event.startsAt).localeCompare(String(a.event.startsAt)));
+  return c.json({
+    player: { id: player.id, name: player.name, jerseyNumber: player.jerseyNumber },
+    history: rows.map((row) => ({
+      id: row.attendance.id,
+      status: row.attendance.status,
+      eventId: row.event.id,
+      title: row.event.title,
+      type: row.event.type,
+      typeLabel: eventTypeLabel(row.event.type ?? "", access.team.sport),
+      startsAt: row.event.startsAt,
+      eventStatus: row.event.status,
+    })),
+  });
+});
+
+eventRoutes.post("/:teamId/players/:playerId/guardians", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can link parents to players." }, 403);
+  }
+  const db = drizzle(c.env.DB);
+  const player = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.id, c.req.param("playerId")), eq(players.teamId, access.team.id)))
+    .get();
+  if (!player) {
+    return c.json({ error: "Player not found." }, 404);
+  }
+  const body = await readJson(c.req.raw);
+  const userId = requiredString(body.userId, 80);
+  if (!userId) {
+    return c.json({ error: "Choose a parent on this team." }, 400);
+  }
+  const member = await getMembership(c.env, access.team.id, userId);
+  if (!member || member.role !== "parent") {
+    return c.json({ error: "Link a parent who has already joined this team." }, 400);
+  }
+  const existing = await db
+    .select()
+    .from(playerGuardians)
+    .where(and(eq(playerGuardians.playerId, player.id), eq(playerGuardians.userId, userId)))
+    .get();
+  if (!existing) {
+    const timestamp = nowIso();
+    await db.insert(playerGuardians).values({
+      id: newId(),
+      teamId: access.team.id,
+      playerId: player.id,
+      userId,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+  return c.json({ ok: true });
+});

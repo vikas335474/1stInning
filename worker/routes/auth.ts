@@ -5,7 +5,8 @@ import { magicLinks, users } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { clearSessionCookie, cookieSecure, sessionCookie } from "../lib/cookies";
 import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../lib/crypto";
-import { canRevealMagicLink, sendEmail } from "../lib/email";
+import { isLoopbackRequest, sendEmail } from "../lib/email";
+import { allowAuthAttempt } from "../lib/rate-limit";
 import {
   createSession,
   destroySession,
@@ -29,6 +30,9 @@ authRoutes.get("/me", async (c) => {
 });
 
 authRoutes.post("/signup", async (c) => {
+  if (!(await allowAuthAttempt(c.env, c.req.raw, "signup", 8))) {
+    return c.json({ error: "Too many sign-up attempts. Try again in a few minutes." }, 429);
+  }
   const body = await readJson(c.req.raw);
   const email = normalizeEmail(body.email);
   const name = requiredString(body.name, 80);
@@ -57,6 +61,9 @@ authRoutes.post("/signup", async (c) => {
 });
 
 authRoutes.post("/signin", async (c) => {
+  if (!(await allowAuthAttempt(c.env, c.req.raw, "signin", 12))) {
+    return c.json({ error: "Too many sign-in attempts. Try again in a few minutes." }, 429);
+  }
   const body = await readJson(c.req.raw);
   const email = normalizeEmail(body.email);
   const password = body.password;
@@ -79,6 +86,9 @@ authRoutes.post("/signout", async (c) => {
 });
 
 authRoutes.post("/magic-link", async (c) => {
+  if (!(await allowAuthAttempt(c.env, c.req.raw, "magic-link", 6))) {
+    return c.json({ error: "Too many magic-link requests. Try again in a few minutes." }, 429);
+  }
   const body = await readJson(c.req.raw);
   const email = normalizeEmail(body.email);
   if (!email) {
@@ -103,8 +113,7 @@ authRoutes.post("/magic-link", async (c) => {
     subject: "Your 1stInning sign-in link",
     text: `Use this link to sign in to 1stInning. It expires in 20 minutes.\n\n${magicUrl}`,
   });
-  const revealLink = canRevealMagicLink(c.env, c.req.raw);
-  if (!sent && revealLink) {
+  if (!sent && isLoopbackRequest(c.req.raw)) {
     console.log(`[1stInning] Magic link for ${email}: ${magicUrl}`);
   }
   return c.json({
@@ -112,10 +121,7 @@ authRoutes.post("/magic-link", async (c) => {
     delivered: sent,
     message: sent
       ? "Check your email for a sign-in link."
-      : revealLink
-        ? "No email provider is configured, so the sign-in link is shown here."
-        : "If that email can receive mail, a sign-in link is on the way. You can also sign in with a password.",
-    devLink: revealLink ? magicUrl : undefined,
+      : "If email cannot be sent, the sign-in link is printed in the local server log. You can also sign in with a password.",
   });
 });
 

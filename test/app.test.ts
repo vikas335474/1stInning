@@ -1,7 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { canRevealMagicLink } from "../worker/lib/email";
 import { api, cookieFrom, signUp } from "./helpers";
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 describe("auth", () => {
   it("signs up, reads the session, and signs out", async () => {
@@ -39,7 +43,7 @@ describe("auth", () => {
     expect(cookieFrom(response).startsWith("fi_session=")).toBe(true);
   });
 
-  it("creates and consumes a magic link without an email provider", async () => {
+  it("creates a magic link without returning the sign-in URL", async () => {
     const email = `magic-${crypto.randomUUID()}@example.com`;
     const requested = await api("/api/auth/magic-link", {
       method: "POST",
@@ -47,21 +51,29 @@ describe("auth", () => {
     });
     expect(requested.status).toBe(200);
     const payload = await requested.json();
-    expect(payload.devLink).toMatch(/\/magic\?token=/);
-    const token = new URL(payload.devLink).searchParams.get("token");
+    expect(payload.devLink).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toMatch(/\/magic\?token=/);
+
+    const token = `test-${crypto.randomUUID()}`;
+    const timestamp = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO magic_links (id, email, token_hash, expires_at, consumed_at, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?)",
+    )
+      .bind(
+        crypto.randomUUID(),
+        email,
+        await sha256Hex(token),
+        new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        timestamp,
+        timestamp,
+      )
+      .run();
     const consumed = await api("/api/auth/magic-link/consume", {
       method: "POST",
       body: JSON.stringify({ token }),
     });
     expect(consumed.status).toBe(200);
     expect((await consumed.json()).user.email).toBe(email);
-  });
-
-  it("does not reveal a magic link for a hosted request unless the test flag is set", () => {
-    const hosted = new Request("https://1stinning.example/api/auth/magic-link");
-    const local = new Request("http://127.0.0.1:8787/api/auth/magic-link");
-    expect(canRevealMagicLink({} as never, hosted)).toBe(false);
-    expect(canRevealMagicLink({} as never, local)).toBe(true);
   });
 
   it("refuses cross-site state-changing requests", async () => {

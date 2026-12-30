@@ -46,7 +46,9 @@ A sample parent is also seeded so you can try guardian RSVP:
 - Password: `HarborPitch-12`
 - Linked player: Maya Chen
 
-Magic links work without an email provider while you run the app on this machine: request one from **Email me a magic link**, and the sign-in URL is shown in the UI and printed in the server log. A hosted copy of the app emails the link and does not return it in the API response. Invite links are shown to the coach who created them when email cannot be sent.
+Magic links work without an email provider while you run the app on this machine: request one from **Email me a magic link**, then copy the sign-in URL from the server log. The API never returns the one-time link. A hosted copy of the app emails the link. Invite links are shown to the coach who created them when email cannot be sent.
+
+Demo accounts are seeded only into the local database. Do not run the seed against a live database.
 
 If `RESEND_API_KEY` is set in `.dev.vars`, the app will try Resend and still keep a local fallback when sending fails.
 

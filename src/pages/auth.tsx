@@ -136,7 +136,6 @@ export function MagicLinkPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [devLink, setDevLink] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
@@ -144,14 +143,12 @@ export function MagicLinkPage() {
     setPending(true);
     setError(null);
     setMessage(null);
-    setDevLink(null);
     try {
-      const data = await api<{ message: string; devLink?: string }>("/api/auth/magic-link", {
+      const data = await api<{ message: string }>("/api/auth/magic-link", {
         method: "POST",
         body: JSON.stringify({ email }),
       });
       setMessage(data.message);
-      setDevLink(data.devLink ?? null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not send a magic link.");
     } finally {
@@ -160,7 +157,7 @@ export function MagicLinkPage() {
   }
 
   return (
-    <AuthCard title="Magic link" description="We’ll email a one-time sign-in link. If you are running the app locally, the link can also appear on this page.">
+    <AuthCard title="Magic link" description="We’ll email a one-time sign-in link. Locally, if email is not configured, the link is printed in the server log.">
       <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
         {error ? (
           <Alert variant="destructive">
@@ -170,16 +167,9 @@ export function MagicLinkPage() {
         ) : null}
         {message ? (
           <Alert>
-            <AlertTitle>Link ready</AlertTitle>
+            <AlertTitle>Link requested</AlertTitle>
             <AlertDescription>
               <p>{message}</p>
-              {devLink ? (
-                <p className="mt-2 break-all">
-                  <a className="underline" href={devLink}>
-                    {devLink}
-                  </a>
-                </p>
-              ) : null}
             </AlertDescription>
           </Alert>
         ) : null}

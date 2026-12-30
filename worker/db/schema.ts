@@ -316,9 +316,60 @@ export const messages = sqliteTable(
       .notNull()
       .references(() => teams.id, { onDelete: "cascade" }),
     authorId: text("author_id").references(() => users.id),
+    kind: text("kind").notNull().default("announcement"),
+    title: text("title"),
     body: text("body"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
-  (table) => [index("messages_team_id_idx").on(table.teamId)],
+  (table) => [
+    index("messages_team_id_idx").on(table.teamId),
+    index("messages_team_kind_idx").on(table.teamId, table.kind, table.createdAt),
+  ],
+);
+
+export const eventComments = sqliteTable(
+  "event_comments",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    authorId: text("author_id")
+      .notNull()
+      .references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("event_comments_team_id_idx").on(table.teamId),
+    index("event_comments_event_id_idx").on(table.eventId),
+    index("event_comments_event_created_idx").on(table.eventId, table.createdAt),
+  ],
+);
+
+export const calendarFeeds = sqliteTable(
+  "calendar_feeds",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    revokedAt: text("revoked_at"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("calendar_feeds_token_hash_idx").on(table.tokenHash),
+    index("calendar_feeds_team_id_idx").on(table.teamId),
+    index("calendar_feeds_team_active_idx").on(table.teamId, table.revokedAt),
+  ],
 );

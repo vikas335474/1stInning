@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, type EventDetail, type Team } from "@/lib/api";
+import { api, ApiError, type EventComment, type EventDetail, type Team } from "@/lib/api";
 import { formatWhen, fromLocalInput, toLocalInput } from "@/lib/datetime";
 import { ATTENDANCE_STATUSES, eventTypeLabel, RSVP_STATUSES } from "../../shared/events";
 
@@ -40,6 +40,10 @@ export function EventPage() {
   const [playerNotes, setPlayerNotes] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [comments, setComments] = useState<EventComment[] | null>(null);
+  const [commentBody, setCommentBody] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const [commentPending, setCommentPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     type: "practice",
@@ -67,6 +71,10 @@ export function EventPage() {
         notes: data.event.notes ?? "",
         scope: "occurrence",
       });
+      const commentData = await api<{ comments: EventComment[] }>(
+        `/api/teams/${teamId}/events/${eventId}/comments`,
+      );
+      setComments(commentData.comments);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load this event.");
     }
@@ -164,6 +172,28 @@ export function EventPage() {
       setDetail(data);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save attendance.");
+    }
+  }
+
+  async function postComment(submit: React.FormEvent) {
+    submit.preventDefault();
+    if (!teamId || !eventId) return;
+    setCommentPending(true);
+    setCommentError(null);
+    try {
+      await api(`/api/teams/${teamId}/events/${eventId}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ body: commentBody }),
+      });
+      setCommentBody("");
+      const commentData = await api<{ comments: EventComment[] }>(
+        `/api/teams/${teamId}/events/${eventId}/comments`,
+      );
+      setComments(commentData.comments);
+    } catch (err) {
+      setCommentError(err instanceof ApiError ? err.message : "Could not post the comment.");
+    } finally {
+      setCommentPending(false);
     }
   }
 
@@ -519,6 +549,43 @@ export function EventPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Comments</CardTitle>
+          <CardDescription>Team members can leave a note on this date. Refresh happens after you post.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {commentError ? <ErrorState message={commentError} /> : null}
+          {comments == null ? (
+            <p className="text-sm text-muted-foreground">Loading comments…</p>
+          ) : comments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No comments yet. Add the first note for this date.</p>
+          ) : (
+            comments.map((comment) => (
+              <div key={comment.id} className="rounded-lg border px-3 py-2">
+                <p className="text-sm font-medium">
+                  {comment.authorName} · {formatWhen(comment.createdAt)}
+                </p>
+                <p className="mt-1 text-sm">{comment.body}</p>
+              </div>
+            ))
+          )}
+          <form className="space-y-2" onSubmit={(submit) => void postComment(submit)}>
+            <Label htmlFor="event-comment">Add a comment</Label>
+            <Textarea
+              id="event-comment"
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+              placeholder="Carpool, kit, or arrival notes"
+              required
+            />
+            <Button type="submit" disabled={commentPending}>
+              {commentPending ? "Posting…" : "Post comment"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

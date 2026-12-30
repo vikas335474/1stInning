@@ -4,8 +4,11 @@ import { featureFlags } from "./db/schema";
 import type { Env, PublicUser } from "./env";
 import { csrfRejected } from "./lib/csrf";
 import { authRoutes } from "./routes/auth";
+import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar";
 import { eventRoutes } from "./routes/events";
+import { insightRoutes } from "./routes/insights";
 import { invitePublicRoutes } from "./routes/invites";
+import { messageRoutes } from "./routes/messages";
 import { rosterRoutes } from "./routes/roster";
 import { teamRoutes } from "./routes/teams";
 
@@ -34,6 +37,10 @@ app.route("/api/auth", authRoutes);
 app.route("/api/teams", teamRoutes);
 app.route("/api/teams", rosterRoutes);
 app.route("/api/teams", eventRoutes);
+app.route("/api/teams", insightRoutes);
+app.route("/api/teams", messageRoutes);
+app.route("/api/teams", calendarRoutes);
+app.route("/api/calendar", calendarFeedRoutes);
 app.route("/api/invites", invitePublicRoutes);
 
 app.notFound((c) => {

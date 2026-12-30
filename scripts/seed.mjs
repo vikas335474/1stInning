@@ -34,6 +34,12 @@ const practiceStart = addDays(3, 15, 0);
 const practiceEnd = addDays(3, 16, 30);
 const matchStart = addDays(10, 14, 0);
 const matchEnd = addDays(10, 15, 30);
+const pastPracticeOneStart = addDays(-14, 15, 0);
+const pastPracticeOneEnd = addDays(-14, 16, 30);
+const pastPracticeTwoStart = addDays(-7, 15, 0);
+const pastPracticeTwoEnd = addDays(-7, 16, 30);
+const pastMatchStart = addDays(-5, 14, 0);
+const pastMatchEnd = addDays(-5, 15, 30);
 
 const sql = `
 INSERT OR IGNORE INTO users (id, email, name, password_hash, created_at, updated_at)
@@ -66,7 +72,31 @@ INSERT OR IGNORE INTO usage_metrics (id, team_id, user_id, metric, value, period
 
 INSERT OR IGNORE INTO events (id, team_id, series_id, type, title, starts_at, ends_at, location, notes, status, occurrence_index, created_at, updated_at) VALUES
   ('event_demo_practice', ${sqlString(DEMO_TEAM_ID)}, NULL, 'practice', 'Training session', ${sqlString(practiceStart)}, ${sqlString(practiceEnd)}, 'Riverside Park, Field 2', 'Bring both kits.', 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)}),
-  ('event_demo_match', ${sqlString(DEMO_TEAM_ID)}, NULL, 'match', 'League match vs Harbor FC', ${sqlString(matchStart)}, ${sqlString(matchEnd)}, 'Harbor Athletic Ground', 'Arrive 30 minutes early.', 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)});
+  ('event_demo_match', ${sqlString(DEMO_TEAM_ID)}, NULL, 'match', 'League match vs Harbor FC', ${sqlString(matchStart)}, ${sqlString(matchEnd)}, 'Harbor Athletic Ground', 'Arrive 30 minutes early.', 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)}),
+  ('event_demo_practice_old_1', ${sqlString(DEMO_TEAM_ID)}, NULL, 'practice', 'Tuesday training', ${sqlString(pastPracticeOneStart)}, ${sqlString(pastPracticeOneEnd)}, 'Riverside Park, Field 2', NULL, 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)}),
+  ('event_demo_practice_old_2', ${sqlString(DEMO_TEAM_ID)}, NULL, 'practice', 'Thursday training', ${sqlString(pastPracticeTwoStart)}, ${sqlString(pastPracticeTwoEnd)}, 'Riverside Park, Field 2', NULL, 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)}),
+  ('event_demo_match_old', ${sqlString(DEMO_TEAM_ID)}, NULL, 'match', 'Friendly vs Northbridge', ${sqlString(pastMatchStart)}, ${sqlString(pastMatchEnd)}, 'Riverside Park, Field 1', NULL, 'scheduled', NULL, ${sqlString(now)}, ${sqlString(now)});
+
+INSERT OR IGNORE INTO attendance (id, team_id, event_id, player_id, status, created_at, updated_at) VALUES
+  ('att_p1_maya', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_1', 'player_maya', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p1_jonah', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_1', 'player_jonah', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p1_sam', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_1', 'player_sam', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p1_lucia', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_1', 'player_lucia', 'present', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p2_maya', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_2', 'player_maya', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p2_jonah', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_2', 'player_jonah', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p2_sam', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_2', 'player_sam', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_p2_lucia', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_practice_old_2', 'player_lucia', 'present', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_m_maya', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match_old', 'player_maya', 'present', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_m_jonah', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match_old', 'player_jonah', 'late', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_m_sam', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match_old', 'player_sam', 'absent', ${sqlString(now)}, ${sqlString(now)}),
+  ('att_m_lucia', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match_old', 'player_lucia', 'present', ${sqlString(now)}, ${sqlString(now)});
+
+INSERT OR IGNORE INTO messages (id, team_id, author_id, kind, title, body, created_at, updated_at) VALUES
+  ('msg_demo_welcome', ${sqlString(DEMO_TEAM_ID)}, ${sqlString(DEMO_USER_ID)}, 'announcement', 'Welcome to the season', 'Training is Tuesdays and Thursdays at Riverside Park. Please RSVP so we can plan numbers.', ${sqlString(now)}, ${sqlString(now)}),
+  ('msg_demo_kits', ${sqlString(DEMO_TEAM_ID)}, ${sqlString(DEMO_USER_ID)}, 'announcement', 'Match day kits', 'Bring both kits to the Harbor FC match. Arrive 30 minutes early.', ${sqlString(now)}, ${sqlString(now)});
+
+INSERT OR IGNORE INTO event_comments (id, team_id, event_id, author_id, body, created_at, updated_at)
+VALUES ('comment_demo_match', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match', ${sqlString(DEMO_PARENT_ID)}, 'Maya can help carry the first-aid bag.', ${sqlString(now)}, ${sqlString(now)});
 `;
 
 const file = join(tmpdir(), "first-inning-seed.sql");
@@ -87,3 +117,4 @@ if (result.status !== 0) {
 console.log(`Seeded demo coach ${DEMO_EMAIL}`);
 console.log(`Seeded demo parent ${DEMO_PARENT_EMAIL}`);
 console.log("Seeded upcoming training and match on Riverside United U12");
+console.log("Seeded past attendance, sample announcements, and one match comment");

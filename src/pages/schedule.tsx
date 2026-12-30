@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext, useParams } from "react-router-dom";
+import { CalendarCard } from "@/components/calendar-card";
 import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -221,9 +222,7 @@ export function SchedulePage() {
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        Messaging and calendar export come later. Insights stay on the Insights tab.
-      </p>
+      <CalendarCard teamId={team.id} teamName={team.name} />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">

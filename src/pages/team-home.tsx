@@ -40,6 +40,7 @@ export function TeamLayout() {
     { to: `/teams/${team.id}`, label: "Home", end: true },
     { to: `/teams/${team.id}/roster`, label: "Roster" },
     { to: `/teams/${team.id}/schedule`, label: "Schedule" },
+    { to: `/teams/${team.id}/messages`, label: "Messages" },
     { to: `/teams/${team.id}/insights`, label: "Insights" },
   ];
 
@@ -136,17 +137,28 @@ export function TeamHomePage() {
           </Button>
         </CardContent>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Messages</CardTitle>
+          <CardDescription>Team announcements from coaches and owners.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/messages`} />}>
+            Open messages
+          </Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Insights</CardTitle>
+          <CardDescription>Attendance rates, playing-time stand-ins, and a weekly summary.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/insights`} />}>
+            Open insights
+          </Button>
+        </CardContent>
+      </Card>
     </div>
-  );
-}
-
-export function ComingSoonPage({ title, body }: { title: string; body: string }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{body}</CardDescription>
-      </CardHeader>
-    </Card>
   );
 }

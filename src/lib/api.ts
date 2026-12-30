@@ -124,3 +124,71 @@ export type Member = {
   name: string;
   email: string;
 };
+
+export type PlayerInsight = {
+  playerId: string;
+  name: string;
+  jerseyNumber: string | null;
+  recorded: number;
+  attended: number;
+  missed: number;
+  excused: number;
+  attendanceRate: number | null;
+  matchAppearances: number;
+  matchRecorded: number;
+};
+
+export type InsightsPayload = {
+  weeklySummary: string;
+  practiceLabel: string;
+  matchLabel: string;
+  playingTimeNote: string;
+  players: PlayerInsight[];
+  mostPlayed: { playerId: string; name: string; matchAppearances: number }[];
+  leastPlayed: { playerId: string; name: string; matchAppearances: number }[];
+  hasAttendance: boolean;
+  hasMatchAttendance: boolean;
+};
+
+export type Announcement = {
+  id: string;
+  title: string | null;
+  body: string | null;
+  authorId: string | null;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type EventComment = {
+  id: string;
+  body: string;
+  authorId: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CalendarInfo = {
+  downloadPath: string;
+  subscribeActive: boolean;
+  subscribeCreatedAt: string | null;
+  canManage: boolean;
+};
+
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const response = await fetch(path, { credentials: "include" });
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(data.error || "Could not download the file.", response.status);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

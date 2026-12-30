@@ -1,6 +1,6 @@
 # 1stInning
 
-Mobile-first team management for volunteer coaches, managers, and parents. This repository covers accounts, teams, roster, invites, schedule, RSVP, and attendance.
+Mobile-first team management for volunteer coaches, managers, and parents. This repository covers accounts, teams, roster, invites, schedule, RSVP, attendance, practical insights, team announcements, event comments, and calendar export.
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 
@@ -38,7 +38,7 @@ npm run db:seed
 - Email: `coach@1stinning.local`
 - Password: `HarborPitch-12`
 - Sample team: Riverside United U12
-- The seed adds one upcoming training session and one upcoming match on that team.
+- The seed adds upcoming events, two past training sessions, one past match, attendance history, two announcements, and one match comment.
 
 A sample parent is also seeded so you can try guardian RSVP:
 
@@ -64,14 +64,38 @@ Editing a single occurrence updates that date only. For a weekly series, coaches
 
 Parents and players can view the schedule and RSVP. They cannot create or cancel events or mark attendance.
 
+## Insights
+
+Open **Insights** on a team. Team members can view:
+
+- Attendance rate per player, from recorded marks. Present and Late count as attended. Excused marks stay out of the rate.
+- Who has attended the most and fewest matches or games. There is no minutes-played field yet, so match and tournament attendance is the playing-time stand-in and is labelled that way.
+- A weekly summary in plain language, for example “3 players missed the last 2 training sessions.”
+
+Insights are computed from D1 for that `team_id`. Another team’s data is not returned.
+
+## Messaging
+
+- Coaches and owners post team announcements on **Messages**. All team members can read them.
+- Team members can comment on an event page. Refresh after posting is enough; there is no live socket.
+- Members of another team cannot read or post announcements or comments.
+
+## Calendar export
+
+Signed-in team members can download the team schedule as an iCal file from **Schedule**.
+
+Coaches and owners can also create a subscribe URL. Google Calendar can add the same feed with **From URL**. The token is team-scoped: it returns only that team’s events.
+
+To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. To rotate it, use **Rotate subscribe link**. Rotation shows a new URL once and turns the previous URL off. The raw token is not stored; only a hash is kept in D1.
+
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Migrate, seed if needed, start Vite + Worker on port 8787 |
 | `npm run db:migrate` | Apply D1 migrations to the local database |
-| `npm run db:seed` | Insert the demo coach, parent, sample team, and upcoming events if missing |
-| `npm test` | Run auth, team-scoping, free-plan, event, RSVP, and attendance tests |
+| `npm run db:seed` | Insert the demo coach, parent, sample team, attendance history, announcements, and events if missing |
+| `npm test` | Run auth, team-scoping, free-plan, event, RSVP, attendance, insights, messaging, and iCal tests |
 | `npm run typecheck` | Typecheck the UI, Worker, and config |
 | `npm run build` | Production build of the SPA and Worker |
 
@@ -84,6 +108,9 @@ Parents and players can view the schedule and RSVP. They cannot create or cancel
 - Schedule for practices/training, matches/games, and tournaments, including weekly series
 - RSVP with counts, unanswered list, and in-app reminders
 - Attendance marking, copy from RSVP, and per-player history
+- Practical insights from recorded attendance
+- Team announcements and event comments
+- iCal download and a revocable team subscribe URL
 - Server-side team membership checks and a 3-team free cap
 
-Messaging, calendar export, insights, notifications beyond in-app RSVP notices, PWA, and SEO pages come later.
+PWA install/offline support, email notification delivery, and SEO marketing pages come later.

@@ -5,12 +5,14 @@ import { SessionProvider } from "@/lib/session";
 import { MagicConsumePage, MagicLinkPage, SignInPage, SignUpPage } from "@/pages/auth";
 import { CreateTeamPage } from "@/pages/create-team";
 import { EventPage } from "@/pages/event-page";
+import { InsightsPage } from "@/pages/insights";
 import { InvitePage } from "@/pages/invite";
 import { LandingPage } from "@/pages/landing";
+import { MessagesPage } from "@/pages/messages";
 import { PlayerAttendancePage } from "@/pages/player-attendance";
 import { RosterPage } from "@/pages/roster";
 import { SchedulePage } from "@/pages/schedule";
-import { ComingSoonPage, TeamHomePage, TeamLayout } from "@/pages/team-home";
+import { TeamHomePage, TeamLayout } from "@/pages/team-home";
 import { TeamsPage } from "@/pages/teams";
 
 export default function App() {
@@ -54,15 +56,8 @@ export default function App() {
               <Route path="roster/:playerId/attendance" element={<PlayerAttendancePage />} />
               <Route path="schedule" element={<SchedulePage />} />
               <Route path="schedule/:eventId" element={<EventPage />} />
-              <Route
-                path="insights"
-                element={
-                  <ComingSoonPage
-                    title="Insights"
-                    body="Attendance and playing-time summaries will show up here after events exist."
-                  />
-                }
-              />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route path="insights" element={<InsightsPage />} />
             </Route>
           </Route>
         </Routes>

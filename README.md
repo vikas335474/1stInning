@@ -1,6 +1,6 @@
 # 1stInning
 
-Mobile-first team management for volunteer coaches, managers, and parents. This repository covers accounts, teams, roster, invites, schedule, RSVP, attendance, practical insights, team announcements, event comments, and calendar export.
+Mobile-first team management for volunteer coaches, managers, and parents. This repository covers accounts, teams, roster, invites, schedule, RSVP, attendance, practical insights, team announcements, event comments, calendar export, in-app notices, CSV export, and an installable offline schedule.
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 
@@ -90,6 +90,15 @@ Coaches and owners can also create a subscribe URL. Google Calendar can add the 
 
 To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. To rotate it, use **Rotate subscribe link**. Rotation shows a new URL once and turns the previous URL off. The raw token is not stored; only a hash is kept in D1.
 
+## Notices, export, and the installable app
+
+- Coaches and owners post announcements, add events, cancel events, and send RSVP reminders. Other active team members get an in-app notice. If `RESEND_API_KEY` is set, the app also tries email and still keeps the in-app notice when sending fails.
+- Open **Notices** in the header to read them. Notices stay scoped to the signed-in account.
+- Roster CSV is available to team members. Attendance CSV is available to coaches and owners.
+- The app can be installed from a browser that supports install prompts. After the schedule or an event has been opened online, those reads can be viewed again while offline. RSVP changes still need a connection.
+- Marketing pages live at `/alternatives/teamsnap`, `/alternatives/spond`, and `/sports/soccer` plus the other listed sports.
+- Usage counters track owned teams, roster size, events created, and RSVP submissions. The free plan still allows unlimited roster and events. 500 events is a soft tracking limit, not a block. Owning a 4th team is still blocked.
+
 ## Scripts
 
 | Command | What it does |
@@ -97,7 +106,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 | `npm run dev` | Migrate, seed if needed, start Vite + Worker on port 8787 |
 | `npm run db:migrate` | Apply D1 migrations to the local database |
 | `npm run db:seed` | Insert the demo coach, parent, sample team, attendance history, announcements, and events if missing |
-| `npm test` | Run auth, team-scoping, free-plan, event, RSVP, attendance, insights, messaging, and iCal tests |
+| `npm test` | Run auth, team-scoping, free-plan, event, RSVP, attendance, insights, messaging, iCal, notices, CSV, and usage tests |
 | `npm run typecheck` | Typecheck the UI, Worker, and config |
 | `npm run build` | Production build of the SPA and Worker |
 
@@ -114,5 +123,8 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 - Team announcements and event comments
 - iCal download and a revocable team subscribe URL
 - Server-side team membership checks and a 3-team free cap
-
-PWA install/offline support, email notification delivery, and SEO marketing pages come later.
+- In-app notices, with email when a provider is configured
+- Installable app and offline viewing of the last saved schedule and RSVP
+- Roster and attendance CSV export
+- Sport and comparison pages with structured data
+- Usage tracking and a soft event limit that does not block the free plan

@@ -30,3 +30,4 @@ export function roleLabel(role: TeamRole): string {
 }
 
 export const FREE_TEAM_LIMIT = 3;
+export const FREE_EVENT_SOFT_LIMIT = 500;

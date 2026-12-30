@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, type Member, type Player, type Team } from "@/lib/api";
+import { api, ApiError, downloadFile, type Member, type Player, type Team } from "@/lib/api";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
 type TeamContext = { team: Team; canManage: boolean };
@@ -32,7 +32,7 @@ const emptyForm = { name: "", jerseyNumber: "", position: "", notes: "" };
 
 export function RosterPage() {
   const { teamId } = useParams();
-  const { canManage } = useOutletContext<TeamContext>();
+  const { team, canManage } = useOutletContext<TeamContext>();
   const [players, setPlayers] = useState<Player[] | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -181,7 +181,22 @@ export function RosterPage() {
           <h2 className="font-heading text-xl font-semibold">Roster</h2>
           <p className="text-sm text-muted-foreground">Unlimited players and guardians on the free plan.</p>
         </div>
-        {canManage ? <Button onClick={openCreate}>Add player</Button> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!teamId) return;
+              void downloadFile(`/api/teams/${teamId}/export/roster.csv`, `${team.name}-roster.csv`).catch(
+                (err: unknown) => {
+                  setError(err instanceof ApiError ? err.message : "Could not export the roster.");
+                },
+              );
+            }}
+          >
+            Export CSV
+          </Button>
+          {canManage ? <Button onClick={openCreate}>Add player</Button> : null}
+        </div>
       </div>
 
       {players.length === 0 ? (

@@ -44,6 +44,29 @@ export async function setAccountMetric(
   });
 }
 
+export async function incrementTeamMetric(
+  env: Env,
+  teamId: string,
+  metric: string,
+  by = 1,
+): Promise<number> {
+  const db = drizzle(env.DB);
+  const existing = await db
+    .select()
+    .from(usageMetrics)
+    .where(
+      and(
+        eq(usageMetrics.teamId, teamId),
+        eq(usageMetrics.metric, metric),
+        eq(usageMetrics.period, "lifetime"),
+      ),
+    )
+    .get();
+  const next = (existing?.value ?? 0) + by;
+  await setTeamMetric(env, teamId, metric, next);
+  return next;
+}
+
 export async function setTeamMetric(
   env: Env,
   teamId: string,

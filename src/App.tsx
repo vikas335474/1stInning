@@ -8,7 +8,9 @@ import { EventPage } from "@/pages/event-page";
 import { InsightsPage } from "@/pages/insights";
 import { InvitePage } from "@/pages/invite";
 import { LandingPage } from "@/pages/landing";
+import { AlternativePage, SportPage } from "@/pages/marketing";
 import { MessagesPage } from "@/pages/messages";
+import { NotificationsPage } from "@/pages/notifications";
 import { PlayerAttendancePage } from "@/pages/player-attendance";
 import { RosterPage } from "@/pages/roster";
 import { SchedulePage } from "@/pages/schedule";
@@ -27,6 +29,16 @@ export default function App() {
             <Route path="/magic-link" element={<MagicLinkPage />} />
             <Route path="/magic" element={<MagicConsumePage />} />
             <Route path="/invite/:token" element={<InvitePage />} />
+            <Route path="/alternatives/:slug" element={<AlternativePage />} />
+            <Route path="/sports/:sport" element={<SportPage />} />
+            <Route
+              path="/notifications"
+              element={
+                <RequireAuth>
+                  <NotificationsPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/teams"
               element={

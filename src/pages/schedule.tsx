@@ -67,6 +67,7 @@ export function SchedulePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [pending, setPending] = useState(false);
+  const [softLimit, setSoftLimit] = useState<string | null>(null);
 
   async function load() {
     if (!teamId) return;
@@ -78,6 +79,14 @@ export function SchedulePage() {
       }>(`/api/teams/${teamId}/events${includePast ? "?includePast=1" : ""}`);
       setEvents(data.events);
       setNotices(data.notices);
+      const usage = await api<{ softLimitReached: boolean; eventsCreated: number; eventSoftLimit: number }>(
+        `/api/usage/teams/${teamId}`,
+      ).catch(() => null);
+      setSoftLimit(
+        usage?.softLimitReached
+          ? `This team has ${usage.eventsCreated} events. The free plan still allows more; ${usage.eventSoftLimit} is only a soft tracking limit.`
+          : null,
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load the schedule.");
     }
@@ -131,6 +140,12 @@ export function SchedulePage() {
   return (
     <div className="space-y-5">
       {error ? <ErrorState message={error} /> : null}
+      {softLimit ? (
+        <Alert>
+          <AlertTitle>Usage note</AlertTitle>
+          <AlertDescription>{softLimit}</AlertDescription>
+        </Alert>
+      ) : null}
       {notices.length > 0 ? (
         <Alert>
           <AlertTitle>RSVP reminder</AlertTitle>

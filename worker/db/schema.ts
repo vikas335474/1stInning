@@ -352,6 +352,31 @@ export const eventComments = sqliteTable(
   ],
 );
 
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    href: text("href"),
+    readAt: text("read_at"),
+    emailAttempted: integer("email_attempted").notNull().default(0),
+    emailSent: integer("email_sent").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("notifications_user_id_idx").on(table.userId),
+    index("notifications_team_id_idx").on(table.teamId),
+    index("notifications_user_created_idx").on(table.userId, table.createdAt),
+  ],
+);
+
 export const calendarFeeds = sqliteTable(
   "calendar_feeds",
   {

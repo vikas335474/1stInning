@@ -25,6 +25,8 @@ import type { Env, PublicUser } from "../env";
 import { getMembership, getTeam, membershipCanManage } from "../lib/access";
 import { newId } from "../lib/crypto";
 import { sendEmail } from "../lib/email";
+import { notifyTeam, notifyUser } from "../lib/notify";
+import { incrementTeamMetric } from "../lib/usage";
 import { linkedPlayerIds, userCanRsvpForPlayer } from "../lib/guardians";
 import { parseIso, parseOccurrenceCount, weeklyOccurrenceStarts } from "../lib/recurrence";
 import { getSessionUser } from "../lib/session";
@@ -241,6 +243,17 @@ eventRoutes.post("/:teamId/events", async (c) => {
     created.push(event);
   }
 
+  await incrementTeamMetric(c.env, access.team.id, "events_created", created.length);
+  const first = created[0]!;
+  await notifyTeam(c.env, {
+    teamId: access.team.id,
+    kind: "event",
+    title: `New ${title} on ${access.team.name}`,
+    body: `${title} is on the schedule. Please RSVP.`,
+    href: `/teams/${access.team.id}/schedule/${first.id}`,
+    exceptUserId: access.user.id,
+  });
+
   return c.json(
     {
       event: serializeEvent(created[0]!, access.team.sport),
@@ -447,6 +460,14 @@ eventRoutes.post("/:teamId/events/:eventId/cancel", async (c) => {
     .update(events)
     .set({ status: "cancelled", updatedAt: nowIso() })
     .where(and(eq(events.id, existing.id), eq(events.teamId, access.team.id)));
+  await notifyTeam(c.env, {
+    teamId: access.team.id,
+    kind: "event_cancelled",
+    title: `${existing.title ?? "An event"} was cancelled`,
+    body: `${existing.title ?? "An event"} on ${access.team.name} was cancelled.`,
+    href: `/teams/${access.team.id}/schedule/${existing.id}`,
+    exceptUserId: access.user.id,
+  });
   const detail = await eventDetail(c.env, access, existing.id);
   return c.json(detail);
 });
@@ -564,6 +585,7 @@ eventRoutes.put("/:teamId/events/:eventId/rsvp", async (c) => {
         eq(rsvpReminders.status, "open"),
       ),
     );
+  await incrementTeamMetric(c.env, access.team.id, "rsvps_submitted");
   const detail = await eventDetail(c.env, access, event.id);
   return c.json(detail);
 });
@@ -655,6 +677,18 @@ eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
       dueAt: timestamp,
       createdAt: timestamp,
       updatedAt: timestamp,
+    });
+    await notifyUser(c.env, {
+      teamId: access.team.id,
+      userId: recipient.userId,
+      email: recipient.email,
+      kind: "rsvp_reminder",
+      title: `RSVP reminder: ${event.title ?? access.team.name}`,
+      body: message,
+      href: `/teams/${access.team.id}/schedule/${event.id}`,
+      timestamp,
+      skipEmail: true,
+      emailSent,
     });
     stored += 1;
   }

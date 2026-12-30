@@ -6,6 +6,7 @@ import type { Env, PublicUser } from "../env";
 import { membershipCanManage } from "../lib/access";
 import { newId } from "../lib/crypto";
 import { requireMember } from "../lib/member";
+import { notifyTeam } from "../lib/notify";
 import { getSessionUser } from "../lib/session";
 import { nowIso } from "../lib/time";
 import { optionalString, readJson, requiredString } from "../lib/validate";
@@ -93,6 +94,14 @@ messageRoutes.post("/:teamId/announcements", async (c) => {
   };
   const db = drizzle(c.env.DB);
   await db.insert(messages).values(row);
+  await notifyTeam(c.env, {
+    teamId: access.team.id,
+    kind: "announcement",
+    title: title || `${access.team.name} announcement`,
+    body: text,
+    href: `/teams/${access.team.id}/messages`,
+    exceptUserId: access.user.id,
+  });
   return c.json(
     {
       announcement: {

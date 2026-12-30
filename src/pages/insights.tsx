@@ -3,7 +3,8 @@ import { useOutletContext, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, ApiError, type InsightsPayload, type Team } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { api, ApiError, downloadFile, type InsightsPayload, type Team } from "@/lib/api";
 
 type TeamContext = { team: Team; canManage: boolean };
 
@@ -13,7 +14,7 @@ function rateLabel(rate: number | null) {
 
 export function InsightsPage() {
   const { teamId } = useParams();
-  const { team } = useOutletContext<TeamContext>();
+  const { team, canManage } = useOutletContext<TeamContext>();
   const [insights, setInsights] = useState<InsightsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,12 +43,30 @@ export function InsightsPage() {
   return (
     <div className="space-y-5">
       {error ? <ErrorState message={error} /> : null}
-      <div>
-        <h2 className="font-heading text-xl font-semibold">Insights</h2>
-        <p className="text-sm text-muted-foreground">
-          Attendance and a simple weekly summary for {team.name}. Present and late count as attended.
-          Excused marks stay out of the rate.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="font-heading text-xl font-semibold">Insights</h2>
+          <p className="text-sm text-muted-foreground">
+            Attendance and a simple weekly summary for {team.name}. Present and late count as attended.
+            Excused marks stay out of the rate.
+          </p>
+        </div>
+        {canManage ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!teamId) return;
+              void downloadFile(
+                `/api/teams/${teamId}/export/attendance.csv`,
+                `${team.name}-attendance.csv`,
+              ).catch((err: unknown) => {
+                setError(err instanceof ApiError ? err.message : "Could not export attendance.");
+              });
+            }}
+          >
+            Export attendance CSV
+          </Button>
+        ) : null}
       </div>
 
       <Card>

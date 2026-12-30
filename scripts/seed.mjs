@@ -97,6 +97,9 @@ INSERT OR IGNORE INTO messages (id, team_id, author_id, kind, title, body, creat
 
 INSERT OR IGNORE INTO event_comments (id, team_id, event_id, author_id, body, created_at, updated_at)
 VALUES ('comment_demo_match', ${sqlString(DEMO_TEAM_ID)}, 'event_demo_match', ${sqlString(DEMO_PARENT_ID)}, 'Maya can help carry the first-aid bag.', ${sqlString(now)}, ${sqlString(now)});
+
+INSERT OR IGNORE INTO notifications (id, team_id, user_id, kind, title, body, href, read_at, email_attempted, email_sent, created_at, updated_at)
+VALUES ('notice_demo_parent', ${sqlString(DEMO_TEAM_ID)}, ${sqlString(DEMO_PARENT_ID)}, 'announcement', 'Welcome to the season', 'Training is Tuesdays and Thursdays at Riverside Park. Please RSVP so we can plan numbers.', '/teams/team_riverside_u12/messages', NULL, 0, 0, ${sqlString(now)}, ${sqlString(now)});
 `;
 
 const file = join(tmpdir(), "first-inning-seed.sql");

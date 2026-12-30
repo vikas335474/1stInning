@@ -6,11 +6,14 @@ import { csrfRejected } from "./lib/csrf";
 import { authRoutes } from "./routes/auth";
 import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar";
 import { eventRoutes } from "./routes/events";
+import { exportRoutes } from "./routes/exports";
 import { insightRoutes } from "./routes/insights";
 import { invitePublicRoutes } from "./routes/invites";
 import { messageRoutes } from "./routes/messages";
+import { notificationRoutes } from "./routes/notifications";
 import { rosterRoutes } from "./routes/roster";
 import { teamRoutes } from "./routes/teams";
+import { usageRoutes } from "./routes/usage";
 
 type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
 
@@ -34,12 +37,15 @@ app.get("/api/feature-flags", async (c) => {
 });
 
 app.route("/api/auth", authRoutes);
+app.route("/api/notifications", notificationRoutes);
+app.route("/api/usage", usageRoutes);
 app.route("/api/teams", teamRoutes);
 app.route("/api/teams", rosterRoutes);
 app.route("/api/teams", eventRoutes);
 app.route("/api/teams", insightRoutes);
 app.route("/api/teams", messageRoutes);
 app.route("/api/teams", calendarRoutes);
+app.route("/api/teams", exportRoutes);
 app.route("/api/calendar", calendarFeedRoutes);
 app.route("/api/invites", invitePublicRoutes);
 

@@ -1,0 +1,313 @@
+import { useEffect, useState } from "react";
+import { useOutletContext, useParams } from "react-router-dom";
+import { EmptyState, ErrorState, LoadingState } from "@/components/status";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { api, ApiError, type Member, type Player, type Team } from "@/lib/api";
+import { roleLabel, type TeamRole } from "../../shared/roles";
+
+type TeamContext = { team: Team; canManage: boolean };
+
+const emptyForm = { name: "", jerseyNumber: "", position: "", notes: "" };
+
+export function RosterPage() {
+  const { teamId } = useParams();
+  const { canManage } = useOutletContext<TeamContext>();
+  const [players, setPlayers] = useState<Player[] | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [editing, setEditing] = useState<Player | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [inviteRole, setInviteRole] = useState("parent");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [inviteMessage, setInviteMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function load() {
+    if (!teamId) return;
+    setError(null);
+    try {
+      const [playerData, memberData] = await Promise.all([
+        api<{ players: Player[] }>(`/api/teams/${teamId}/players`),
+        api<{ members: Member[] }>(`/api/teams/${teamId}/members`),
+      ]);
+      setPlayers(playerData.players);
+      setMembers(memberData.members);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not load the roster.");
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [teamId]);
+
+  function openCreate() {
+    setEditing(null);
+    setForm(emptyForm);
+    setDialogOpen(true);
+  }
+
+  function openEdit(player: Player) {
+    setEditing(player);
+    setForm({
+      name: player.name,
+      jerseyNumber: player.jerseyNumber ?? "",
+      position: player.position ?? "",
+      notes: player.notes ?? "",
+    });
+    setDialogOpen(true);
+  }
+
+  async function savePlayer(event: React.FormEvent) {
+    event.preventDefault();
+    if (!teamId) return;
+    setPending(true);
+    setError(null);
+    try {
+      if (editing) {
+        await api(`/api/teams/${teamId}/players/${editing.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(form),
+        });
+      } else {
+        await api(`/api/teams/${teamId}/players`, {
+          method: "POST",
+          body: JSON.stringify(form),
+        });
+      }
+      setDialogOpen(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save the player.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function removePlayer(player: Player) {
+    if (!teamId) return;
+    if (!confirm(`Remove ${player.name} from the roster?`)) return;
+    try {
+      await api(`/api/teams/${teamId}/players/${player.id}`, { method: "DELETE" });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not remove the player.");
+    }
+  }
+
+  async function createInvite(event: React.FormEvent) {
+    event.preventDefault();
+    if (!teamId) return;
+    setPending(true);
+    setInviteUrl(null);
+    try {
+      const data = await api<{ inviteUrl: string; message: string }>(`/api/teams/${teamId}/invites`, {
+        method: "POST",
+        body: JSON.stringify({ role: inviteRole, email: inviteEmail || undefined }),
+      });
+      setInviteUrl(data.inviteUrl);
+      setInviteMessage(data.message);
+      setInviteEmail("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not create the invite.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (error && !players) {
+    return <ErrorState message={error} onRetry={() => void load()} />;
+  }
+  if (!players) {
+    return <LoadingState label="Loading roster…" />;
+  }
+
+  return (
+    <div className="space-y-5">
+      {error ? <ErrorState message={error} /> : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-heading text-xl font-semibold">Roster</h2>
+          <p className="text-sm text-muted-foreground">Unlimited players and guardians on the free plan.</p>
+        </div>
+        {canManage ? <Button onClick={openCreate}>Add player</Button> : null}
+      </div>
+
+      {players.length === 0 ? (
+        <EmptyState
+          title="No players yet"
+          body={canManage ? "Add the first player, then invite parents with a link." : "The coach has not added players yet."}
+          action={canManage ? <Button onClick={openCreate}>Add player</Button> : undefined}
+        />
+      ) : (
+        <div className="grid gap-3">
+          {players.map((player) => (
+            <Card key={player.id} size="sm">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <CardTitle>
+                      {player.jerseyNumber ? `#${player.jerseyNumber} ` : ""}
+                      {player.name}
+                    </CardTitle>
+                    <CardDescription>{player.position || "No position set"}</CardDescription>
+                  </div>
+                  {canManage ? (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => openEdit(player)}>
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => void removePlayer(player)}>
+                        Remove
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              </CardHeader>
+              {player.notes ? <CardContent className="text-muted-foreground">{player.notes}</CardContent> : null}
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>People on this team</CardTitle>
+          <CardDescription>Owners, coaches, parents, and players with accounts.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {members.map((member) => (
+            <div key={member.id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+              <div>
+                <p className="font-medium">{member.name}</p>
+                <p className="text-xs text-muted-foreground">{member.email}</p>
+              </div>
+              <Badge variant="outline">{roleLabel(member.role as TeamRole)}</Badge>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {canManage ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Invite by link or email</CardTitle>
+            <CardDescription>
+              Create a shareable link. If email cannot be sent, copy the link from here.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-3" onSubmit={(event) => void createInvite(event)}>
+              <div className="space-y-2">
+                <Label>Role</Label>
+                <Select value={inviteRole} onValueChange={(value) => setInviteRole(String(value ?? "parent"))}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {(value) =>
+                        value === "coach"
+                          ? "Coach / Manager"
+                          : value === "player"
+                            ? "Player"
+                            : "Parent"
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="coach">Coach / Manager</SelectItem>
+                    <SelectItem value="parent">Parent</SelectItem>
+                    <SelectItem value="player">Player</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invite-email">Email (optional)</Label>
+                <Input
+                  id="invite-email"
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="parent@example.com"
+                />
+              </div>
+              <Button type="submit" disabled={pending}>
+                {pending ? "Creating invite…" : "Create invite"}
+              </Button>
+            </form>
+            {inviteUrl ? (
+              <Alert className="mt-4">
+                <AlertTitle>Invite link</AlertTitle>
+                <AlertDescription>
+                  <p>{inviteMessage}</p>
+                  <p className="mt-2 break-all">
+                    <a className="underline" href={inviteUrl}>
+                      {inviteUrl}
+                    </a>
+                  </p>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <form onSubmit={(event) => void savePlayer(event)}>
+            <DialogHeader>
+              <DialogTitle>{editing ? "Edit player" : "Add player"}</DialogTitle>
+              <DialogDescription>Name is required. Jersey, position, and notes are optional.</DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="player-name">Name</Label>
+                <Input id="player-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="jersey">Jersey</Label>
+                  <Input id="jersey" value={form.jerseyNumber} onChange={(e) => setForm({ ...form, jerseyNumber: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="position">Position</Label>
+                  <Input id="position" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </div>
+            </div>
+            <DialogFooter className="mt-4">
+              <Button type="submit" disabled={pending}>
+                {pending ? "Saving…" : "Save player"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

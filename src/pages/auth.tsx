@@ -1,0 +1,277 @@
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { api, ApiError, type User } from "@/lib/api";
+import { useSession } from "@/lib/session";
+
+function nextPath(params: URLSearchParams) {
+  const next = params.get("next");
+  if (next && next.startsWith("/") && !next.startsWith("//")) {
+    return next;
+  }
+  return "/teams";
+}
+
+export function SignInPage() {
+  const { setUser } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<{ user: User }>("/api/auth/signin", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      setUser(data.user);
+      navigate(nextPath(params));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not sign in.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard
+      title="Sign in"
+      description="Use the demo coach account, your password, or a magic link."
+    >
+      <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Sign-in failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Field label="Email" htmlFor="email">
+          <Input id="email" type="email" autoComplete="email" placeholder="coach@1stinning.local" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </Field>
+        <Field label="Password" htmlFor="password">
+          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
+        <Button className="w-full" type="submit" disabled={pending}>
+          {pending ? "Signing in…" : "Sign in"}
+        </Button>
+      </form>
+      <p className="text-sm text-muted-foreground">
+        Prefer a link? <Link className="underline" to="/magic-link">Email me a magic link</Link>
+      </p>
+      <p className="text-sm text-muted-foreground">
+        New here? <Link className="underline" to="/sign-up">Create an account</Link>
+      </p>
+      <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+        Demo coach: coach@1stinning.local / HarborPitch-12
+      </p>
+    </AuthCard>
+  );
+}
+
+export function SignUpPage() {
+  const { setUser } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<{ user: User }>("/api/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({ name, email, password }),
+      });
+      setUser(data.user);
+      navigate(nextPath(params) === "/teams" ? "/teams/new" : nextPath(params));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not create the account.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard title="Create your account" description="Free for coaches. No card required.">
+      <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Could not sign up</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <Field label="Your name" htmlFor="name">
+          <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field label="Email" htmlFor="email">
+          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </Field>
+        <Field label="Password" htmlFor="password">
+          <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+        </Field>
+        <Button className="w-full" type="submit" disabled={pending}>
+          {pending ? "Creating account…" : "Create free team"}
+        </Button>
+      </form>
+      <p className="text-sm text-muted-foreground">
+        Already have an account? <Link className="underline" to="/sign-in">Sign in</Link>
+      </p>
+    </AuthCard>
+  );
+}
+
+export function MagicLinkPage() {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [devLink, setDevLink] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    setMessage(null);
+    setDevLink(null);
+    try {
+      const data = await api<{ message: string; devLink?: string }>("/api/auth/magic-link", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      });
+      setMessage(data.message);
+      setDevLink(data.devLink ?? null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send a magic link.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard title="Magic link" description="We’ll email a one-time sign-in link. Locally, the link appears on this page.">
+      <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertTitle>Could not create a link</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {message ? (
+          <Alert>
+            <AlertTitle>Link ready</AlertTitle>
+            <AlertDescription>
+              <p>{message}</p>
+              {devLink ? (
+                <p className="mt-2 break-all">
+                  <a className="underline" href={devLink}>
+                    {devLink}
+                  </a>
+                </p>
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <Field label="Email" htmlFor="magic-email">
+          <Input id="magic-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </Field>
+        <Button className="w-full" type="submit" disabled={pending}>
+          {pending ? "Creating link…" : "Send magic link"}
+        </Button>
+      </form>
+    </AuthCard>
+  );
+}
+
+export function MagicConsumePage() {
+  const { setUser } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [error, setError] = useState<string | null>(token ? null : "This sign-in link is missing a token.");
+  const [pending, setPending] = useState(Boolean(token));
+
+  async function consume() {
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<{ user: User }>("/api/auth/magic-link/consume", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      });
+      setUser(data.user);
+      navigate("/teams");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not use this sign-in link.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard title="Signing you in" description="Confirm this one-time link to open your teams.">
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Link not accepted</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button className="w-full" disabled={!token || pending} onClick={() => void consume()}>
+        {pending ? "Signing in…" : "Continue to 1stInning"}
+      </Button>
+    </AuthCard>
+  );
+}
+
+function AuthCard({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto max-w-md">
+      <Card>
+        <CardHeader>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">{children}</CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+    </div>
+  );
+}

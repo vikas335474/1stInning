@@ -46,7 +46,7 @@ export function SignInPage() {
   return (
     <AuthCard
       title="Sign in"
-      description="Use the demo coach account, your password, or a magic link."
+      description="Use your password, or request a magic link."
     >
       <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
         {error ? (
@@ -70,9 +70,6 @@ export function SignInPage() {
       </p>
       <p className="text-sm text-muted-foreground">
         New here? <Link className="underline" to="/sign-up">Create an account</Link>
-      </p>
-      <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-        Demo coach: coach@1stinning.local / HarborPitch-12
       </p>
     </AuthCard>
   );
@@ -163,7 +160,7 @@ export function MagicLinkPage() {
   }
 
   return (
-    <AuthCard title="Magic link" description="We’ll email a one-time sign-in link. Locally, the link appears on this page.">
+    <AuthCard title="Magic link" description="We’ll email a one-time sign-in link. If you are running the app locally, the link can also appear on this page.">
       <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
         {error ? (
           <Alert variant="destructive">

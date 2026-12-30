@@ -5,7 +5,7 @@ import { magicLinks, users } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { clearSessionCookie, cookieSecure, sessionCookie } from "../lib/cookies";
 import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../lib/crypto";
-import { emailConfigured, isLocalDev, sendEmail } from "../lib/email";
+import { canRevealMagicLink, sendEmail } from "../lib/email";
 import {
   createSession,
   destroySession,
@@ -103,17 +103,19 @@ authRoutes.post("/magic-link", async (c) => {
     subject: "Your 1stInning sign-in link",
     text: `Use this link to sign in to 1stInning. It expires in 20 minutes.\n\n${magicUrl}`,
   });
-  if (!sent) {
+  const revealLink = canRevealMagicLink(c.env, c.req.raw);
+  if (!sent && revealLink) {
     console.log(`[1stInning] Magic link for ${email}: ${magicUrl}`);
   }
-  const showLink = !sent || isLocalDev(c.env) || !emailConfigured(c.env);
   return c.json({
     ok: true,
     delivered: sent,
     message: sent
       ? "Check your email for a sign-in link."
-      : "No email provider is configured, so the sign-in link is shown here.",
-    devLink: showLink ? magicUrl : undefined,
+      : revealLink
+        ? "No email provider is configured, so the sign-in link is shown here."
+        : "If that email can receive mail, a sign-in link is on the way. You can also sign in with a password.",
+    devLink: revealLink ? magicUrl : undefined,
   });
 });
 

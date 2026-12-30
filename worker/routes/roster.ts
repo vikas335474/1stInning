@@ -6,7 +6,7 @@ import { invites, playerGuardians, players, teamMembers, users } from "../db/sch
 import type { Env, PublicUser } from "../env";
 import { getMembership, getTeam, membershipCanManage } from "../lib/access";
 import { newId, randomToken, sha256Hex } from "../lib/crypto";
-import { emailConfigured, isLocalDev, sendEmail } from "../lib/email";
+import { isLoopbackRequest, sendEmail } from "../lib/email";
 import { getSessionUser } from "../lib/session";
 import { addMs, nowIso } from "../lib/time";
 import { setTeamMetric } from "../lib/usage";
@@ -263,11 +263,10 @@ rosterRoutes.post("/:teamId/invites", async (c) => {
       subject: `Join ${access.team.name} on 1stInning`,
       text: `You were invited to ${access.team.name} as ${role}. Open this link to join:\n\n${inviteUrl}`,
     });
-    if (!delivered) {
+    if (!delivered && isLoopbackRequest(c.req.raw)) {
       console.log(`[1stInning] Invite link for ${email}: ${inviteUrl}`);
     }
   }
-  const showLink = !delivered || isLocalDev(c.env) || !emailConfigured(c.env);
   return c.json(
     {
       invite: {
@@ -276,7 +275,7 @@ rosterRoutes.post("/:teamId/invites", async (c) => {
         role: invite.role,
         expiresAt: invite.expiresAt,
       },
-      inviteUrl: showLink ? inviteUrl : inviteUrl,
+      inviteUrl,
       delivered,
       message: delivered
         ? "Invite email sent. You can also copy the link."

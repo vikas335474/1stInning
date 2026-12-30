@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { canRevealMagicLink } from "../worker/lib/email";
 import { api, cookieFrom, signUp } from "./helpers";
 
 describe("auth", () => {
@@ -54,6 +55,13 @@ describe("auth", () => {
     });
     expect(consumed.status).toBe(200);
     expect((await consumed.json()).user.email).toBe(email);
+  });
+
+  it("does not reveal a magic link for a hosted request unless the test flag is set", () => {
+    const hosted = new Request("https://1stinning.example/api/auth/magic-link");
+    const local = new Request("http://127.0.0.1:8787/api/auth/magic-link");
+    expect(canRevealMagicLink({} as never, hosted)).toBe(false);
+    expect(canRevealMagicLink({} as never, local)).toBe(true);
   });
 
   it("refuses cross-site state-changing requests", async () => {

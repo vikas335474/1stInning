@@ -12,6 +12,7 @@ export default defineConfig({
           bindings: {
             TEST_MIGRATIONS: migrations,
             ENVIRONMENT: "development",
+            MAGIC_LINK_REVEAL: "1",
           },
         },
       };

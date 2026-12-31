@@ -18,8 +18,44 @@ function requestForApp(request: Request): Request {
   return new Request(url, request);
 }
 
+async function fetchHandler(request: Request): Promise<Response> {
+  try {
+    return await handleHostedRequest(requestForApp(request));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown error";
+    console.error(message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://[redacted]"));
+    return Response.json({ error: "The server could not complete that request." }, { status: 500 });
+  }
+}
+
+export function GET(request: Request) {
+  return fetchHandler(request);
+}
+
+export function POST(request: Request) {
+  return fetchHandler(request);
+}
+
+export function PUT(request: Request) {
+  return fetchHandler(request);
+}
+
+export function PATCH(request: Request) {
+  return fetchHandler(request);
+}
+
+export function DELETE(request: Request) {
+  return fetchHandler(request);
+}
+
+export function HEAD(request: Request) {
+  return fetchHandler(request);
+}
+
+export function OPTIONS(request: Request) {
+  return fetchHandler(request);
+}
+
 export default {
-  fetch(request: Request) {
-    return handleHostedRequest(requestForApp(request));
-  },
+  fetch: fetchHandler,
 };

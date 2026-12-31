@@ -1,12 +1,8 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import app from "./index";
 import type { Env } from "./env";
+import { hostedMigrations } from "./lib/hosted-migrations";
 import { createD1, createKv, type SqlClient } from "./lib/pg-d1";
 import { toPostgresSql } from "./lib/sql-text";
-
-const root = path.dirname(fileURLToPath(import.meta.url));
 
 const cache = globalThis as unknown as {
   hostedPool?: Promise<SqlClient>;
@@ -36,17 +32,16 @@ async function migrateLocal(client: SqlClient, exec: (sql: string) => Promise<vo
   const done = new Set(
     (await client.query("select name from schema_migrations")).rows.map((row) => String(row[0])),
   );
-  const dir = path.join(root, "..", "migrations");
-  const files = (await readdir(dir).catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
-  for (const file of files.filter((name) => !done.has(name))) {
-    await exec(toPostgresSql(await readFile(path.join(dir, file), "utf8")));
-    await client.query("insert into schema_migrations (name) values ($1)", [file]);
+  for (const migration of hostedMigrations.filter((entry) => !done.has(entry.name))) {
+    await exec(toPostgresSql(migration.sql));
+    await client.query("insert into schema_migrations (name) values ($1)", [migration.name]);
   }
 }
 
 async function migratePostgres(databaseUrl: string) {
   const pg = await import("pg");
-  const client = new pg.default.Client({
+  const Client = pg.Client ?? pg.default.Client;
+  const client = new Client({
     connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || databaseUrl,
   });
   await client.connect();
@@ -58,13 +53,11 @@ async function migratePostgres(databaseUrl: string) {
     const done = new Set(
       (await client.query<{ name: string }>("select name from schema_migrations")).rows.map((row) => row.name),
     );
-    const dir = path.join(root, "..", "migrations");
-    const files = (await readdir(dir).catch(() => [])).filter((file) => file.endsWith(".sql")).sort();
-    for (const file of files.filter((name) => !done.has(name))) {
+    for (const migration of hostedMigrations.filter((entry) => !done.has(entry.name))) {
       await client.query("begin");
       try {
-        await client.query(toPostgresSql(await readFile(path.join(dir, file), "utf8")));
-        await client.query("insert into schema_migrations (name) values ($1)", [file]);
+        await client.query(toPostgresSql(migration.sql));
+        await client.query("insert into schema_migrations (name) values ($1)", [migration.name]);
         await client.query("commit");
       } catch (error) {
         await client.query("rollback");
@@ -82,7 +75,8 @@ async function sqlClient(): Promise<SqlClient> {
     cache.hostedPool ??= (async () => {
       await migratePostgres(databaseUrl);
       const pg = await import("pg");
-      const pool = new pg.default.Pool({ connectionString: databaseUrl, max: 1 });
+      const Pool = pg.Pool ?? pg.default.Pool;
+      const pool = new Pool({ connectionString: databaseUrl, max: 1 });
       return arrayClient(async (sql, params) =>
         pool.query({ text: sql, values: params, rowMode: "array" }),
       );

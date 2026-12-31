@@ -44,5 +44,9 @@ export function clearSessionCookie(secure: boolean): string {
 }
 
 export function cookieSecure(request: Request): boolean {
+  const forwarded = request.headers.get("x-forwarded-proto");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() === "https";
+  }
   return new URL(request.url).protocol === "https:";
 }

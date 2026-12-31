@@ -6,7 +6,7 @@ function toHex(bytes: ArrayBuffer | Uint8Array): string {
   return [...view].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function fromHex(hex: string): Uint8Array {
+function fromHex(hex: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < bytes.length; i += 1) {
     bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
@@ -25,7 +25,7 @@ export async function sha256Hex(value: string): Promise<string> {
   return toHex(digest);
 }
 
-async function deriveKey(password: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
     "deriveBits",
   ]);
@@ -51,8 +51,9 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
 export async function hashPassword(password: string): Promise<string> {
   const salt = new Uint8Array(16);
   crypto.getRandomValues(salt);
-  const key = await deriveKey(password, salt, PBKDF2_ITERATIONS);
-  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt)}$${toHex(key)}`;
+  const saltBytes = new Uint8Array(salt);
+  const key = await deriveKey(password, saltBytes, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(saltBytes)}$${toHex(key)}`;
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {

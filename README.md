@@ -9,8 +9,9 @@ Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per 
 - React, Vite, TypeScript, Tailwind, shadcn/ui
 - Hono API on Cloudflare Workers
 - Cloudflare D1 (SQLite) with Drizzle ORM
-- Sessions in D1, with a KV binding reserved for later session caching
+- Sessions in D1, with KV used for auth rate limits
 - Local development through Wrangler / the Cloudflare Vite plugin (no Cloudflare account required)
+- The published app serves the same API from `/api` and stores data in its Postgres database
 
 ## Run locally
 
@@ -46,7 +47,7 @@ A sample parent is also seeded so you can try guardian RSVP:
 - Password: the same local password printed by the seed
 - Linked player: Maya Chen
 
-New accounts must confirm the email before they can sign in. Magic links and confirmation links work without an email provider while you run the app on this machine: the one-time URL is printed in the server log. The API never returns that link. A hosted copy of the app emails the link, and needs `RESEND_API_KEY` for that delivery.
+New accounts must confirm the email before they can sign in. Magic links and confirmation links work without an email provider while you run the app on this machine: the one-time URL is printed in the server log. The API never returns that link. A hosted copy of the app emails the link, and needs `RESEND_API_KEY` for that delivery. Until that key is set, hosted sign-up returns a clear error instead of creating an account that cannot be confirmed.
 
 Demo accounts are seeded only into the local database. The seed refuses to run when `NODE_ENV` is `production`. Do not run the seed against a live database.
 
@@ -108,7 +109,8 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 | `npm run db:seed` | Insert the demo coach, parent, sample team, attendance history, announcements, and events if missing |
 | `npm test` | Run auth, team-scoping, free-plan, event, RSVP, attendance, insights, messaging, iCal, notices, CSV, and usage tests |
 | `npm run typecheck` | Typecheck the UI, Worker, and config |
-| `npm run build` | Production build of the SPA and Worker |
+| `npm run build` | Production build of the SPA and Worker, then Postgres migrations when `DATABASE_URL` is set |
+| `npx tsx scripts/hosted-smoke.ts` | Exercise the published API path against a local Postgres fallback |
 
 ## Current coverage
 

@@ -23,6 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 
+# Local Postgres fallback for the hosted API
+.pglite
+
 # Cloudflare / local secrets
 .wrangler
 .dev.vars

@@ -57,7 +57,8 @@ app.notFound((c) => {
 });
 
 app.onError((error, c) => {
-  console.error(error);
+  const message = error instanceof Error ? error.message : "unknown error";
+  console.error(message.split("\n")[0]?.replace(/params:[\s\S]*/i, "params: [redacted]"));
   return c.json({ error: "Something went wrong. Try again." }, 500);
 });
 

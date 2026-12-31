@@ -26,6 +26,16 @@ function publicUser(user: { id: string; email: string; name: string }): PublicUs
 
 function appOrigin(request: Request, env: Env): string {
   if (env.APP_ORIGIN) return env.APP_ORIGIN.replace(/\/$/, "");
+  const site = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  if (origin && (site === "same-origin" || site === "none")) {
+    try {
+      const url = new URL(origin);
+      if (url.protocol === "https:" || url.protocol === "http:") return url.origin;
+    } catch {
+      // Fall through to the request URL when Origin is not a URL.
+    }
+  }
   return new URL(request.url).origin;
 }
 

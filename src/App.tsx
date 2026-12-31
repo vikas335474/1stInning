@@ -2,7 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/app-shell";
 import { RequireAuth } from "@/components/require-auth";
 import { SessionProvider } from "@/lib/session";
-import { MagicConsumePage, MagicLinkPage, SignInPage, SignUpPage } from "@/pages/auth";
+import { MagicConsumePage, MagicLinkPage, SignInPage, SignUpPage, VerifyEmailPage } from "@/pages/auth";
 import { CreateTeamPage } from "@/pages/create-team";
 import { EventPage } from "@/pages/event-page";
 import { InsightsPage } from "@/pages/insights";
@@ -28,6 +28,7 @@ export default function App() {
             <Route path="/sign-up" element={<SignUpPage />} />
             <Route path="/magic-link" element={<MagicLinkPage />} />
             <Route path="/magic" element={<MagicConsumePage />} />
+            <Route path="/verify" element={<VerifyEmailPage />} />
             <Route path="/invite/:token" element={<InvitePage />} />
             <Route path="/alternatives/:slug" element={<AlternativePage />} />
             <Route path="/sports/:sport" element={<SportPage />} />

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-import { magicLinks, users } from "../db/schema";
+import { magicLinks, pendingSignups, users } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { clearSessionCookie, cookieSecure, sessionCookie } from "../lib/cookies";
 import { hashPassword, newId, randomToken, sha256Hex, verifyPassword } from "../lib/crypto";
@@ -24,6 +24,11 @@ function publicUser(user: { id: string; email: string; name: string }): PublicUs
   return { id: user.id, email: user.email, name: user.name };
 }
 
+function appOrigin(request: Request, env: Env): string {
+  if (env.APP_ORIGIN) return env.APP_ORIGIN.replace(/\/$/, "");
+  return new URL(request.url).origin;
+}
+
 authRoutes.get("/me", async (c) => {
   const user = await getSessionUser(c.env, c.req.raw);
   return c.json({ user });
@@ -44,20 +49,102 @@ authRoutes.post("/signup", async (c) => {
   if (existing) {
     return c.json({ error: "An account with that email already exists. Sign in instead." }, 409);
   }
-  const db = drizzle(c.env.DB);
+
+  const token = randomToken();
   const timestamp = nowIso();
-  const user = {
+  const db = drizzle(c.env.DB);
+  const pending = {
     id: newId(),
     email,
     name,
     passwordHash: await hashPassword(password),
+    tokenHash: await sha256Hex(token),
+    expiresAt: addMs(1000 * 60 * 60 * 24),
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  await db
+    .insert(pendingSignups)
+    .values(pending)
+    .onConflictDoUpdate({
+      target: pendingSignups.email,
+      set: {
+        name: pending.name,
+        passwordHash: pending.passwordHash,
+        tokenHash: pending.tokenHash,
+        expiresAt: pending.expiresAt,
+        updatedAt: timestamp,
+      },
+    });
+
+  const verifyUrl = `${appOrigin(c.req.raw, c.env)}/verify?token=${token}`;
+  const sent = await sendEmail(c.env, {
+    to: email,
+    subject: "Confirm your 1stInning account",
+    text: `Confirm this email to finish creating your 1stInning account. The link expires in 24 hours.\n\n${verifyUrl}`,
+  });
+  if (!sent && isLoopbackRequest(c.req.raw)) {
+    console.log(`[1stInning] Confirm account for ${email}: ${verifyUrl}`);
+  }
+  if (!sent && !isLoopbackRequest(c.req.raw)) {
+    return c.json(
+      {
+        error: "We could not send a confirmation email. Try again later.",
+        pending: true,
+      },
+      503,
+    );
+  }
+  return c.json(
+    {
+      pending: true,
+      delivered: sent,
+      message: sent
+        ? "Check your email to confirm the account. You can sign in after that."
+        : "Confirm the account with the link printed in the local server log. You can sign in after that.",
+    },
+    202,
+  );
+});
+
+authRoutes.post("/verify", async (c) => {
+  if (!(await allowAuthAttempt(c.env, c.req.raw, "verify", 12))) {
+    return c.json({ error: "Too many confirmation attempts. Try again in a few minutes." }, 429);
+  }
+  const body = await readJson(c.req.raw);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (!token) {
+    return c.json({ error: "This confirmation link is missing a token." }, 400);
+  }
+  const db = drizzle(c.env.DB);
+  const pending = await db
+    .select()
+    .from(pendingSignups)
+    .where(eq(pendingSignups.tokenHash, await sha256Hex(token)))
+    .get();
+  if (!pending || isExpired(pending.expiresAt)) {
+    return c.json({ error: "This confirmation link is invalid or has expired. Sign up again." }, 400);
+  }
+  const existing = await findUserByEmail(c.env, pending.email);
+  if (existing) {
+    await db.delete(pendingSignups).where(eq(pendingSignups.id, pending.id));
+    return c.json({ error: "An account with that email already exists. Sign in instead." }, 409);
+  }
+  const timestamp = nowIso();
+  const user = {
+    id: newId(),
+    email: pending.email,
+    name: pending.name,
+    passwordHash: pending.passwordHash,
+    emailVerifiedAt: timestamp,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
   await db.insert(users).values(user);
-  const token = await createSession(c.env, user.id);
-  c.header("Set-Cookie", sessionCookie(token, cookieSecure(c.req.raw)));
-  return c.json({ user: publicUser(user) }, 201);
+  await db.delete(pendingSignups).where(eq(pendingSignups.id, pending.id));
+  const sessionToken = await createSession(c.env, user.id);
+  c.header("Set-Cookie", sessionCookie(sessionToken, cookieSecure(c.req.raw)));
+  return c.json({ user: publicUser(user) });
 });
 
 authRoutes.post("/signin", async (c) => {
@@ -73,6 +160,9 @@ authRoutes.post("/signin", async (c) => {
   const user = await findUserByEmail(c.env, email);
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
     return c.json({ error: "Email or password is incorrect." }, 401);
+  }
+  if (!user.emailVerifiedAt) {
+    return c.json({ error: "Confirm your email before signing in." }, 403);
   }
   const token = await createSession(c.env, user.id);
   c.header("Set-Cookie", sessionCookie(token, cookieSecure(c.req.raw)));
@@ -106,8 +196,7 @@ authRoutes.post("/magic-link", async (c) => {
     createdAt: timestamp,
     updatedAt: timestamp,
   });
-  const origin = new URL(c.req.url).origin;
-  const magicUrl = `${origin}/magic?token=${token}`;
+  const magicUrl = `${appOrigin(c.req.raw, c.env)}/magic?token=${token}`;
   const sent = await sendEmail(c.env, {
     to: email,
     subject: "Your 1stInning sign-in link",
@@ -121,7 +210,7 @@ authRoutes.post("/magic-link", async (c) => {
     delivered: sent,
     message: sent
       ? "Check your email for a sign-in link."
-      : "If email cannot be sent, the sign-in link is printed in the local server log. You can also sign in with a password.",
+      : "If email cannot be sent, the sign-in link is printed in the local server log.",
   });
 });
 
@@ -150,12 +239,19 @@ authRoutes.post("/magic-link/consume", async (c) => {
       email: link.email,
       name: link.email.split("@")[0] || "Coach",
       passwordHash: null,
+      emailVerifiedAt: timestamp,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
     await db.insert(users).values(created);
     user = created;
+  } else if (!user.emailVerifiedAt) {
+    await db
+      .update(users)
+      .set({ emailVerifiedAt: timestamp, updatedAt: timestamp })
+      .where(eq(users.id, user.id));
   }
+  await db.delete(pendingSignups).where(eq(pendingSignups.email, link.email));
   const sessionToken = await createSession(c.env, user.id);
   c.header("Set-Cookie", sessionCookie(sessionToken, cookieSecure(c.req.raw)));
   return c.json({ user: publicUser(user) });

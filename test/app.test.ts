@@ -10,8 +10,23 @@ async function sha256Hex(value: string): Promise<string> {
 describe("auth", () => {
   it("signs up, reads the session, and signs out", async () => {
     const email = `signup-${crypto.randomUUID()}@example.com`;
+    const pending = await api("/api/auth/signup", {
+      method: "POST",
+      body: JSON.stringify({ email, name: "Casey Coach", password: "password12" }),
+    });
+    expect(pending.status).toBe(503);
+    expect(cookieFrom(pending)).toBe("");
+    const pendingBody = await pending.json();
+    expect(JSON.stringify(pendingBody)).not.toMatch(/\/verify\?token=/);
+
+    const earlySignin = await api("/api/auth/signin", {
+      method: "POST",
+      body: JSON.stringify({ email, password: "password12" }),
+    });
+    expect(earlySignin.status).toBe(401);
+
     const { response, cookie, body } = await signUp(email, "Casey Coach");
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(200);
     expect(body.user.email).toBe(email);
     expect(cookie.startsWith("fi_session=")).toBe(true);
 

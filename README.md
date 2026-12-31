@@ -36,19 +36,19 @@ npm run db:seed
 ### Demo login
 
 - Email: `coach@1stinning.local`
-- Password: `HarborPitch-12`
+- Password: printed by `npm run db:seed` for the local database only
 - Sample team: Riverside United U12
 - The seed adds upcoming events, two past training sessions, one past match, attendance history, two announcements, and one match comment.
 
 A sample parent is also seeded so you can try guardian RSVP:
 
 - Email: `parent@1stinning.local`
-- Password: `HarborPitch-12`
+- Password: the same local password printed by the seed
 - Linked player: Maya Chen
 
-Magic links work without an email provider while you run the app on this machine: request one from **Email me a magic link**, then copy the sign-in URL from the server log. The API never returns the one-time link. A hosted copy of the app emails the link. Invite links are shown to the coach who created them when email cannot be sent.
+New accounts must confirm the email before they can sign in. Magic links and confirmation links work without an email provider while you run the app on this machine: the one-time URL is printed in the server log. The API never returns that link. A hosted copy of the app emails the link, and needs `RESEND_API_KEY` for that delivery.
 
-Demo accounts are seeded only into the local database. Do not run the seed against a live database.
+Demo accounts are seeded only into the local database. The seed refuses to run when `NODE_ENV` is `production`. Do not run the seed against a live database.
 
 If `RESEND_API_KEY` is set in `.dev.vars`, the app will try Resend and still keep a local fallback when sending fails.
 
@@ -112,7 +112,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 
 ## Current coverage
 
-- Email/password and magic-link auth with hashed passwords and a session cookie
+- Email/password and magic-link auth with hashed passwords, email confirmation, and a session cookie
 - Roles: Owner, Coach/Manager, Parent, Player
 - Team creation with sport, age group, and season
 - Roster add/edit/remove, invite links, and parent-player links

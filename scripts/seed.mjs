@@ -1,11 +1,16 @@
-import { pbkdf2Sync } from "node:crypto";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+if (process.env.NODE_ENV === "production") {
+  console.error("Demo seed is local-only and will not run in production.");
+  process.exit(1);
+}
+
 const DEMO_EMAIL = "coach@1stinning.local";
-const DEMO_PASSWORD = "HarborPitch-12";
+const DEMO_PASSWORD = randomBytes(9).toString("base64url");
 const DEMO_USER_ID = "user_demo_coach";
 const DEMO_PARENT_ID = "user_demo_parent";
 const DEMO_PARENT_EMAIL = "parent@1stinning.local";
@@ -42,11 +47,15 @@ const pastMatchStart = addDays(-5, 14, 0);
 const pastMatchEnd = addDays(-5, 15, 30);
 
 const sql = `
-INSERT OR IGNORE INTO users (id, email, name, password_hash, created_at, updated_at)
-VALUES (${sqlString(DEMO_USER_ID)}, ${sqlString(DEMO_EMAIL)}, 'Alex Rivera', ${sqlString(passwordHash)}, ${sqlString(now)}, ${sqlString(now)});
+INSERT OR IGNORE INTO users (id, email, name, password_hash, email_verified_at, created_at, updated_at)
+VALUES (${sqlString(DEMO_USER_ID)}, ${sqlString(DEMO_EMAIL)}, 'Alex Rivera', ${sqlString(passwordHash)}, ${sqlString(now)}, ${sqlString(now)}, ${sqlString(now)});
 
-INSERT OR IGNORE INTO users (id, email, name, password_hash, created_at, updated_at)
-VALUES (${sqlString(DEMO_PARENT_ID)}, ${sqlString(DEMO_PARENT_EMAIL)}, 'Priya Shah', ${sqlString(passwordHash)}, ${sqlString(now)}, ${sqlString(now)});
+INSERT OR IGNORE INTO users (id, email, name, password_hash, email_verified_at, created_at, updated_at)
+VALUES (${sqlString(DEMO_PARENT_ID)}, ${sqlString(DEMO_PARENT_EMAIL)}, 'Priya Shah', ${sqlString(passwordHash)}, ${sqlString(now)}, ${sqlString(now)}, ${sqlString(now)});
+
+UPDATE users
+SET password_hash = ${sqlString(passwordHash)}, email_verified_at = COALESCE(email_verified_at, ${sqlString(now)}), updated_at = ${sqlString(now)}
+WHERE id IN (${sqlString(DEMO_USER_ID)}, ${sqlString(DEMO_PARENT_ID)});
 
 INSERT OR IGNORE INTO teams (id, name, sport, custom_sport, age_group, season, owner_id, plan, created_at, updated_at)
 VALUES (${sqlString(DEMO_TEAM_ID)}, 'Riverside United U12', 'soccer', NULL, 'U12', '2026/27', ${sqlString(DEMO_USER_ID)}, 'free', ${sqlString(now)}, ${sqlString(now)});
@@ -119,5 +128,7 @@ if (result.status !== 0) {
 
 console.log(`Seeded demo coach ${DEMO_EMAIL}`);
 console.log(`Seeded demo parent ${DEMO_PARENT_EMAIL}`);
+console.log(`Local demo password for this seed: ${DEMO_PASSWORD}`);
+console.log("This password is generated for the local database only. It is not stored in the repository.");
 console.log("Seeded upcoming training and match on Riverside United U12");
 console.log("Seeded past attendance, sample announcements, and one match comment");

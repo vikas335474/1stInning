@@ -54,6 +54,7 @@ export async function getSessionUser(env: Env, request: Request): Promise<Public
       id: users.id,
       email: users.email,
       name: users.name,
+      emailVerifiedAt: users.emailVerifiedAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -66,6 +67,9 @@ export async function getSessionUser(env: Env, request: Request): Promise<Public
   if (isExpired(row.expiresAt)) {
     await db.delete(sessions).where(eq(sessions.id, row.sessionId));
     await env.SESSIONS.delete(`session:${tokenHash}`);
+    return null;
+  }
+  if (!row.emailVerifiedAt) {
     return null;
   }
   return { id: row.id, email: row.email, name: row.name };

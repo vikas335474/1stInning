@@ -56,7 +56,7 @@ export function SignInPage() {
           </Alert>
         ) : null}
         <Field label="Email" htmlFor="email">
-          <Input id="email" type="email" autoComplete="email" placeholder="coach@1stinning.local" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         <Field label="Password" htmlFor="password">
           <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -76,26 +76,24 @@ export function SignInPage() {
 }
 
 export function SignUpPage() {
-  const { setUser } = useSession();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     setError(null);
+    setMessage(null);
     try {
-      const data = await api<{ user: User }>("/api/auth/signup", {
+      const data = await api<{ pending: boolean; message: string }>("/api/auth/signup", {
         method: "POST",
         body: JSON.stringify({ name, email, password }),
       });
-      setUser(data.user);
-      navigate(nextPath(params) === "/teams" ? "/teams/new" : nextPath(params));
+      setMessage(data.message);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not create the account.");
     } finally {
@@ -104,12 +102,18 @@ export function SignUpPage() {
   }
 
   return (
-    <AuthCard title="Create your account" description="Free for coaches. No card required.">
+    <AuthCard title="Create your account" description="Free for coaches. Confirm your email before signing in.">
       <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
         {error ? (
           <Alert variant="destructive">
             <AlertTitle>Could not sign up</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {message ? (
+          <Alert>
+            <AlertTitle>Confirm your email</AlertTitle>
+            <AlertDescription>{message}</AlertDescription>
           </Alert>
         ) : null}
         <Field label="Your name" htmlFor="name">
@@ -180,6 +184,46 @@ export function MagicLinkPage() {
           {pending ? "Creating link…" : "Send magic link"}
         </Button>
       </form>
+    </AuthCard>
+  );
+}
+
+export function VerifyEmailPage() {
+  const { setUser } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [error, setError] = useState<string | null>(token ? null : "This confirmation link is missing a token.");
+  const [pending, setPending] = useState(false);
+
+  async function confirm() {
+    setPending(true);
+    setError(null);
+    try {
+      const data = await api<{ user: User }>("/api/auth/verify", {
+        method: "POST",
+        body: JSON.stringify({ token }),
+      });
+      setUser(data.user);
+      navigate("/teams/new");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not confirm this account.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <AuthCard title="Confirm your email" description="This link finishes creating the account and signs you in.">
+      {error ? (
+        <Alert variant="destructive">
+          <AlertTitle>Confirmation failed</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button className="w-full" disabled={!token || pending} onClick={() => void confirm()}>
+        {pending ? "Confirming…" : "Confirm and continue"}
+      </Button>
     </AuthCard>
   );
 }

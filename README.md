@@ -11,7 +11,7 @@ Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per 
 - Cloudflare D1 (SQLite) with Drizzle ORM
 - Sessions in D1, with KV used for auth rate limits
 - Local development through Wrangler / the Cloudflare Vite plugin (no Cloudflare account required)
-- The published app serves the same API from `/api` and stores data in its Postgres database
+- The published app serves the same API from `/api` and stores data in its Postgres database. Nested `/api/...` paths are rewritten to that API.
 
 ## Run locally
 

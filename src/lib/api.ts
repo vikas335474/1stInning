@@ -24,7 +24,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     code?: string;
   } & T;
   if (!response.ok) {
-    throw new ApiError(data.error || "The server could not complete that request.", response.status, data.code);
+    throw new ApiError(
+      data.error || `The server could not complete that request (${response.status}).`,
+      response.status,
+      data.code,
+    );
   }
   return data;
 }

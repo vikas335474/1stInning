@@ -19,13 +19,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers,
     credentials: "include",
   });
+  const contentType = response.headers.get("content-type") || "unknown";
   const data = (await response.json().catch(() => ({}))) as {
     error?: string;
     code?: string;
   } & T;
   if (!response.ok) {
     throw new ApiError(
-      data.error || `The server could not complete that request (${response.status}).`,
+      data.error || `The server could not complete that request (${response.status}, ${contentType}).`,
       response.status,
       data.code,
     );

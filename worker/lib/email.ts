@@ -1,8 +1,15 @@
 import type { Env } from "../env";
 
 export function isLoopbackRequest(request: Request): boolean {
-  const hostname = new URL(request.url).hostname;
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  try {
+    const fromUrl = new URL(request.url, "http://localhost").hostname;
+    const hostHeader = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+    const fromHost = hostHeader.split(",")[0]?.trim().replace(/:\d+$/, "") || "";
+    const hostname = /^https?:\/\//i.test(request.url) ? fromUrl : fromHost || fromUrl;
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
 }
 
 export async function sendEmail(

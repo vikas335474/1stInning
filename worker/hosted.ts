@@ -122,6 +122,15 @@ export async function handleHostedRequest(request: Request): Promise<Response> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "unknown error";
     console.error(message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://[redacted]"));
-    return Response.json({ error: "The app database is not available. Try again." }, { status: 500 });
+    const detail =
+      message
+        .replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://[redacted]")
+        .split("\n")[0]
+        ?.replace(/params:[\s\S]*/i, "params: [redacted]") ?? "";
+    const clientError =
+      detail && !/password|secret|token/i.test(detail)
+        ? `The app database is not available. ${detail}`
+        : "The app database is not available. Try again.";
+    return Response.json({ error: clientError }, { status: 500 });
   }
 }

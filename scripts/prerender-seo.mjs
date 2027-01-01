@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { faqs } from "../shared/faq.ts";
-import { alternatives, comparisonRows, homeMeta, sports } from "../shared/marketing.ts";
+import { comparisonRows, features, homeMeta, sports } from "../shared/marketing.ts";
 import { DEFAULT_SITE_ORIGIN } from "../shared/site.ts";
 import { walkthroughMeta, walkthroughSteps } from "../shared/walkthrough.ts";
 
@@ -172,12 +172,12 @@ const pages = [
   ],
 ];
 
-for (const [slug, copy] of Object.entries(alternatives)) {
+for (const [slug, copy] of Object.entries(features)) {
   const rows = comparisonRows
     .map((row) => `<tr><td>${escapeHtml(row.feature)}</td><td>${escapeHtml(row.value)}</td></tr>`)
     .join("");
   pages.push([
-    `/alternatives/${slug}`,
+    `/features/${slug}`,
     copy.title,
     copy.description,
     copy.heading,

@@ -100,7 +100,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 - Open **Notices** in the header to read them. Notices stay scoped to the signed-in account.
 - Roster CSV is available to team members. Attendance CSV is available to coaches and owners.
 - The app can be installed from a browser that supports install prompts. After the schedule or an event has been opened online, those reads can be viewed again while offline. RSVP changes still need a connection.
-- Marketing pages live at `/alternatives/teamsnap`, `/alternatives/spond`, and a sport page for each supported sport except custom. Those public pages have their own titles, descriptions, and canonical URLs. The sitemap lists them.
+- Marketing pages live at `/features/free-rsvp`, `/features/weekly-schedule`, and a sport page for each supported sport except custom. Those public pages have their own titles, descriptions, and canonical URLs. The sitemap lists them. The old `/alternatives/*` routes 301-redirect to these standalone feature pages.
 - Usage counters track owned teams, roster size, events created, and RSVP submissions. The free plan still allows unlimited roster and events. 500 events is a soft tracking limit, not a block. Owning a 4th team is still blocked.
 
 ## Scripts

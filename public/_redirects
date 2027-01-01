@@ -1,0 +1,3 @@
+/alternatives/teamsnap  /features/free-rsvp       301
+/alternatives/spond     /features/weekly-schedule 301
+/alternatives/*         /                         301

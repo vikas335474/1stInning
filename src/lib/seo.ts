@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { alternatives, guides, homeMeta, sports } from "../../shared/marketing";
+import { features, guides, homeMeta, sports } from "../../shared/marketing";
 import { blogMeta, blogPostBySlug, blogPosts } from "../../shared/blog";
 import { faqs } from "../../shared/faq";
 import { DEFAULT_SITE_ORIGIN } from "../../shared/site";
@@ -90,9 +90,9 @@ export function metaForPath(pathname: string): PageMeta {
       index: false,
     };
   }
-  const alternative = pathname.match(/^\/alternatives\/([^/]+)$/)?.[1];
-  if (alternative && alternatives[alternative]) {
-    const copy = alternatives[alternative];
+  const feature = pathname.match(/^\/features\/([^/]+)$/)?.[1];
+  if (feature && features[feature]) {
+    const copy = features[feature];
     return { title: copy.title, description: copy.description, path: pathname, index: true };
   }
   const sport = pathname.match(/^\/sports\/([^/]+)$/)?.[1];
@@ -100,7 +100,11 @@ export function metaForPath(pathname: string): PageMeta {
     const copy = sports[sport];
     return { title: copy.title, description: copy.description, path: pathname, index: true };
   }
-  if (pathname.startsWith("/alternatives/") || pathname.startsWith("/sports/")) {
+  if (
+    pathname.startsWith("/features/") ||
+    pathname.startsWith("/sports/") ||
+    pathname.startsWith("/alternatives/")
+  ) {
     return {
       title: "Page not found | 1stInning",
       description: "That 1stInning page is not available.",

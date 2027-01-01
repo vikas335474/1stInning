@@ -10,35 +10,35 @@ This file is the working plan for the public site at [the1stinning.com](https://
 
 The public site now includes a walkthrough at `/walkthrough` and questions at `/faq`. A signed-in coach also sees a short first-week guide on the teams page and on the team home.
 
-## What competitors already offer
+## What 1stInning does and what is still to come
 
-Checked against public product and pricing pages for TeamSnap, Spond, Heja, GameChanger, BenchApp, TeamCaddy, and Campion, as described in late 2026 reviews. Plans change, so treat prices as a snapshot.
+A snapshot of the jobs a volunteer coach expects, what 1stInning covers today, and what is still on the roadmap.
 
-| Job a coach expects | 1stInning now | Common competitor offer |
-| --- | --- | --- |
-| Roster, schedule, RSVP, attendance | Yes, free, no roster cap | TeamSnap puts RSVP and larger rosters on paid plans. Spond, Heja, and BenchApp include the basics free. |
-| Team chat and private messages | Announcements and event comments | Team chat is standard on Spond, Heja, GameChanger, and BenchApp. |
-| Push notifications | In-app notices and email | Native apps send push by default. |
-| SMS reminders | Phone is stored. No SMS. | Paid plans on BenchApp and TeamCaddy send text RSVP and reminders. |
-| Volunteer jobs | Not built | Spond, BenchApp, TeamCaddy, and Campion let a parent claim snacks, driving, or the scorebook. |
-| Lineups | Not built | GameChanger, TeamCaddy, and BenchApp help a coach set who plays. |
-| Dues and who has paid | Not built | Spond, TeamSnap, BenchApp, and Campion track fees. Online collection usually takes a card fee. |
-| Photo albums | Player photos only | Heja and TeamCaddy share team files or photos. |
-| Live score and stats | Out of scope for the MVP | GameChanger is built around scoring, especially baseball and softball. |
-| Native iOS and Android apps | Installable web app | Most families already have a store app from another team. |
-| Club, many teams, registration | One coach, up to 3 owned teams | TeamSnap ONE, Spond Club, and TeamLinkt sell the club layer. |
+| Job a coach expects | 1stInning now |
+| --- | --- |
+| Roster, schedule, RSVP, attendance | Yes, free, no roster cap |
+| Team messages | Announcements and event comments |
+| Push notifications | In-app notices and email today; browser push is step 1 below |
+| SMS reminders | Phone is stored. No SMS yet. |
+| Volunteer jobs | Not built yet (step 2) |
+| Lineups | Not built yet (step 3) |
+| Dues and who has paid | Not built yet (step 4) |
+| Photo albums | Player photos only (step 6) |
+| Live score and stats | Out of scope for the MVP |
+| Native iOS and Android apps | Installable web app |
+| Club, many teams, registration | One coach, up to 3 owned teams (step 8) |
 
-1stInning is ahead where the free plan stays useful: unlimited roster, free RSVP, no ads, sport-specific labels, and attendance with a weekly summary. It is behind on the jobs that happen around the session: chat, push, volunteer slots, lineups, and dues.
+1stInning leads with a free plan that stays useful: unlimited roster, free RSVP, no ads, sport-specific labels, and attendance with a weekly summary. The roadmap below fills the jobs that happen around the session: messaging, push, volunteer slots, lineups, and dues.
 
 ## Execution plan
 
 Build in this order. Each step should be usable on a phone before the next one starts. Do not start club billing, live scoring, or native store apps until the weekly coach workflow is complete.
 
-1. **Push notifications.** A signed-in member can allow browser push. Announcements, schedule changes, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This is the largest gap families feel every week.
+1. **Push notifications.** Done. A signed-in member opts in to browser push per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This was the largest gap families felt every week. Turn it on for the live site by setting `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
 
-2. **Volunteer slots on an event.** The coach adds jobs such as snacks, driver, or scorebook. A parent claims one. The event page shows what is still open. This removes a separate group-chat thread and matches what Spond and BenchApp already do.
+2. **Volunteer slots on an event.** The coach adds jobs such as snacks, driver, or scorebook. A parent claims one. The event page shows what is still open. This removes a separate group-chat thread.
 
-3. **Simple lineup.** After RSVP, the coach marks who is available and saves a starting lineup or batting order for that event. Families can view it. Keep it manual. Do not build GameChanger-style recommendations yet.
+3. **Simple lineup.** After RSVP, the coach marks who is available and saves a starting lineup or batting order for that event. Families can view it. Keep it manual; do not build automated lineup recommendations yet.
 
 4. **Dues ledger, without card processing.** The coach records a fee, marks who paid by cash or transfer, and sees who still owes. Online card collection comes later, and only with a clear fee. Payment processing was previously left out of the MVP; a ledger is the smaller first step coaches ask for.
 
@@ -50,14 +50,14 @@ Build in this order. Each step should be usable on a phone before the next one s
 
 8. **Club view, later.** One manager sees several teams, shared venues, and a season calendar. Do this after single-team coaches stay for a full season.
 
-Leave live scoring, video, and league websites out until a sport-specific audience asks for them. GameChanger already owns that job for many baseball and softball families.
+Leave live scoring, video, and league websites out until a sport-specific audience asks for them. Those are well-served elsewhere, especially for baseball and softball families, and are not where 1stInning competes.
 
 ## Search
 
 Technical search work that is in place or shipping with this update:
 
 - Public pages have their own title, description, and canonical URL on `https://the1stinning.com`.
-- The sitemap lists the homepage, walkthrough, questions, comparison pages, and sport pages.
+- The sitemap lists the homepage, walkthrough, questions, feature pages, and sport pages.
 - Public HTML is prerendered so a crawler can read the heading and the main text without running the app.
 - Structured data covers the app, the walkthrough steps, and the questions.
 - HTTP visits redirect to HTTPS.
@@ -79,7 +79,7 @@ Do the marketing in this order. The product has to explain itself before paid re
 
 2. **Give each coach a sentence to forward.** The walkthrough includes a note to send with the invite. A parent who understands the invite brings the rest of the team in.
 
-3. **Ask for the search the coach already types.** Use the sport pages and the TeamSnap and Spond comparison pages. After Search Console is connected, watch which sport queries appear and improve those pages first.
+3. **Ask for the search the coach already types.** Use the sport pages and the feature pages (free RSVP, weekly schedule). After Search Console is connected, watch which sport queries appear and improve those pages first.
 
 4. **Go where coaches already gather.** Post a short walkthrough, not a feature list, in local coach groups, club WhatsApp or Facebook groups, and league newsletters. Offer to set up one team live. One working team is worth more than a broad ad.
 

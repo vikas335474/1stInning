@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { faqs } from "../shared/faq.ts";
 import { blogMeta, blogPosts } from "../shared/blog.ts";
-import { alternatives, comparisonRows, guides, homeMeta, sports } from "../shared/marketing.ts";
+import { comparisonRows, features, guides, homeMeta, sports } from "../shared/marketing.ts";
 import { DEFAULT_SITE_ORIGIN } from "../shared/site.ts";
 import { walkthroughMeta, walkthroughSteps } from "../shared/walkthrough.ts";
 
@@ -246,12 +246,12 @@ for (const [slug, copy] of Object.entries(guides)) {
   pages.push([`/guides/${slug}`, copy.title, copy.description, copy.heading, copy.lead, points]);
 }
 
-for (const [slug, copy] of Object.entries(alternatives)) {
+for (const [slug, copy] of Object.entries(features)) {
   const rows = comparisonRows
     .map((row) => `<tr><td>${escapeHtml(row.feature)}</td><td>${escapeHtml(row.value)}</td></tr>`)
     .join("");
   pages.push([
-    `/alternatives/${slug}`,
+    `/features/${slug}`,
     copy.title,
     copy.description,
     copy.heading,

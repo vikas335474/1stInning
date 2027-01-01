@@ -25,11 +25,11 @@ export function SiteFooter() {
             {label}
           </Link>
         ))}
-        <Link className="underline" to="/alternatives/teamsnap">
-          TeamSnap alternative
+        <Link className="underline" to="/features/free-rsvp">
+          Free RSVP
         </Link>
-        <Link className="underline" to="/alternatives/spond">
-          Spond alternative
+        <Link className="underline" to="/features/weekly-schedule">
+          Weekly schedule
         </Link>
         {sportLinks.map(([id, label]) => (
           <Link key={id} className="underline" to={`/sports/${id}`}>

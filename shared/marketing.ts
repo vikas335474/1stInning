@@ -8,15 +8,15 @@ export type MarketingCopy = {
   points: { title: string; body: string }[];
 };
 
-export const alternatives: Record<string, MarketingCopy> = {
-  teamsnap: {
-    title: "TeamSnap alternative for free RSVP | 1stInning",
-    description: "A free TeamSnap alternative for volunteer coaches. Unlimited roster, free RSVP, no ads.",
-    heading: "A TeamSnap alternative that keeps RSVP free",
-    lead: "Volunteer coaches often need a roster, a schedule, and a yes or no from families. 1stInning covers that without charging for availability.",
+export const features: Record<string, MarketingCopy> = {
+  "free-rsvp": {
+    title: "Free RSVP for volunteer coaches | 1stInning",
+    description: "Free, unlimited RSVP for sports teams. Unlimited roster, no caps, and no ads.",
+    heading: "Free RSVP that never moves to a paid plan",
+    lead: "Volunteer coaches need a roster, a schedule, and a yes or no from families. 1stInning covers that without charging for availability.",
     points: [
       {
-        title: "RSVP stays on the free plan",
+        title: "RSVP stays free",
         body: "Parents can answer Yes, No, or Maybe. Coaches see who has not replied and can send a reminder.",
       },
       {
@@ -29,10 +29,10 @@ export const alternatives: Record<string, MarketingCopy> = {
       },
     ],
   },
-  spond: {
-    title: "Spond alternative for volunteer coaches | 1stInning",
-    description: "A free Spond alternative for sports teams. Schedule, RSVP, attendance, and team messages.",
-    heading: "A Spond alternative built around the weekly schedule",
+  "weekly-schedule": {
+    title: "Weekly schedule and attendance for teams | 1stInning",
+    description: "A free sports team app built around the weekly schedule: RSVP, attendance, and team messages.",
+    heading: "Built around your weekly schedule",
     lead: "If the job is to get families to practice and matches, 1stInning keeps the workflow short: create the date, collect RSVPs, mark attendance.",
     points: [
       {
@@ -274,7 +274,7 @@ export function publicPaths(): string[] {
     "/blog",
     ...blogPosts.map((post) => `/blog/${post.slug}`),
     ...Object.keys(guides).map((slug) => `/guides/${slug}`),
-    ...Object.keys(alternatives).map((slug) => `/alternatives/${slug}`),
+    ...Object.keys(features).map((slug) => `/features/${slug}`),
     ...Object.keys(sports).map((slug) => `/sports/${slug}`),
   ];
 }

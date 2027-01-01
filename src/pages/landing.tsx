@@ -125,16 +125,16 @@ export function LandingPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-heading text-xl font-semibold">Compare the free plan</h2>
+        <h2 className="font-heading text-xl font-semibold">What the free plan gives coaches</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          See how 1stInning compares when the job is roster, schedule, and a reply from families.
+          Everything a volunteer coach needs for roster, schedule, and a reply from families, at no cost.
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <Link className="underline" to="/alternatives/teamsnap">
-            TeamSnap alternative
+          <Link className="underline" to="/features/free-rsvp">
+            Free RSVP
           </Link>
-          <Link className="underline" to="/alternatives/spond">
-            Spond alternative
+          <Link className="underline" to="/features/weekly-schedule">
+            Weekly schedule
           </Link>
         </div>
       </section>

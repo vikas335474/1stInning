@@ -1,2 +1,7 @@
 ENVIRONMENT=development
 # RESEND_API_KEY=
+# Web Push (optional). Generate a VAPID keypair and set all three to enable push.
+# npx web-push generate-vapid-keys  (or any P-256 VAPID key generator)
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_SUBJECT=mailto:admin@the1stinning.com

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sportLabels } from "../../shared/sports";
+import { playerLabels } from "../../shared/players";
 import { attendance, events, players } from "../db/schema";
 import type { Env } from "../env";
 import { isEligibleSession } from "./time";
@@ -8,6 +9,7 @@ import { isEligibleSession } from "./time";
 export type PlayerInsight = {
   playerId: string;
   name: string;
+  label: string;
   jerseyNumber: string | null;
   recorded: number;
   attended: number;
@@ -24,8 +26,8 @@ export type InsightsPayload = {
   matchLabel: string;
   playingTimeNote: string;
   players: PlayerInsight[];
-  mostPlayed: { playerId: string; name: string; matchAppearances: number }[];
-  leastPlayed: { playerId: string; name: string; matchAppearances: number }[];
+  mostPlayed: { playerId: string; name: string; label: string; matchAppearances: number }[];
+  leastPlayed: { playerId: string; name: string; label: string; matchAppearances: number }[];
   hasAttendance: boolean;
   hasMatchAttendance: boolean;
 };
@@ -46,6 +48,7 @@ export async function computeTeamInsights(env: Env, teamId: string, sport: strin
   const db = drizzle(env.DB);
   const labels = sportLabels(sport);
   const roster = await db.select().from(players).where(eq(players.teamId, teamId));
+  const playerLabelMap = playerLabels(roster);
   const eventRows = await db
     .select()
     .from(events)
@@ -94,6 +97,7 @@ export async function computeTeamInsights(env: Env, teamId: string, sport: strin
     return {
       playerId: player.id,
       name: player.name,
+      label: playerLabelMap.get(player.id) ?? player.name,
       jerseyNumber: player.jerseyNumber,
       recorded,
       attended,
@@ -122,6 +126,7 @@ export async function computeTeamInsights(env: Env, teamId: string, sport: strin
         .map((player) => ({
           playerId: player.playerId,
           name: player.name,
+          label: player.label,
           matchAppearances: player.matchAppearances,
         }))
     : [];
@@ -131,6 +136,7 @@ export async function computeTeamInsights(env: Env, teamId: string, sport: strin
         .map((player) => ({
           playerId: player.playerId,
           name: player.name,
+          label: player.label,
           matchAppearances: player.matchAppearances,
         }))
     : [];

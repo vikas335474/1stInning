@@ -94,11 +94,16 @@ export type EventSummary = {
   status: string;
   occurrenceIndex: number | null;
   counts: { yes: number; no: number; maybe: number };
+  playerCounts: { yes: number; no: number; maybe: number };
+  staffCounts: { yes: number; no: number; maybe: number };
+  rosterSize: number;
+  playersNoReply: number;
 };
 
 export type EventPlayerRow = {
   playerId: string;
   playerName: string;
+  playerLabel: string;
   jerseyNumber: string | null;
   rsvp: { status: string | null; note: string | null; userId: string | null; updatedAt: string } | null;
   attendance: string | null;
@@ -113,7 +118,7 @@ export type EventDetail = {
   players: EventPlayerRow[];
   members: { userId: string; name: string; role: string; rsvp: { status: string | null; note: string | null } | null }[];
   unanswered: {
-    players: { id: string; name: string }[];
+    players: { id: string; name: string; label: string }[];
     members: { userId: string; name: string; role: string }[];
   };
   notices: { id: string; message: string; dueAt: string }[];
@@ -158,6 +163,7 @@ export type Member = {
 export type PlayerInsight = {
   playerId: string;
   name: string;
+  label: string;
   jerseyNumber: string | null;
   recorded: number;
   attended: number;
@@ -174,8 +180,8 @@ export type InsightsPayload = {
   matchLabel: string;
   playingTimeNote: string;
   players: PlayerInsight[];
-  mostPlayed: { playerId: string; name: string; matchAppearances: number }[];
-  leastPlayed: { playerId: string; name: string; matchAppearances: number }[];
+  mostPlayed: { playerId: string; name: string; label: string; matchAppearances: number }[];
+  leastPlayed: { playerId: string; name: string; label: string; matchAppearances: number }[];
   hasAttendance: boolean;
   hasMatchAttendance: boolean;
 };

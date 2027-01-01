@@ -96,25 +96,62 @@ export function EventPage() {
     void load();
   }, [teamId, eventId]);
 
-  async function submitRsvp(status: string, playerId?: string) {
+  function displayedPlayerNote(playerId: string): string {
+    return playerNotes[playerId] ?? detail?.players.find((p) => p.playerId === playerId)?.rsvp?.note ?? "";
+  }
+
+  async function submitRsvp(status: string, playerId?: string, noteOverride?: string) {
     if (!teamId || !eventId) return;
     setPending(true);
     setError(null);
+    // Always send the note currently shown for this respondent so a status
+    // change never wipes a saved note, and an explicit save can clear it.
+    const noteValue = noteOverride ?? (playerId ? displayedPlayerNote(playerId) : note);
     try {
       const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/rsvp`, {
         method: "PUT",
-        body: JSON.stringify({
-          status,
-          note: playerId ? playerNotes[playerId] || undefined : note || undefined,
-          playerId,
-        }),
+        body: JSON.stringify({ status, note: noteValue, playerId }),
       });
       setDetail(data);
+      if (playerId) {
+        setPlayerNotes((current) => {
+          const next = { ...current };
+          delete next[playerId];
+          return next;
+        });
+      } else {
+        setNote(data.myRsvp?.note ?? "");
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save the RSVP.");
     } finally {
       setPending(false);
     }
+  }
+
+  async function saveSelfNote() {
+    const status = detail?.myRsvp?.status;
+    if (!status) {
+      setError("Choose Yes, No, or Maybe first, then save your note.");
+      return;
+    }
+    await submitRsvp(status);
+  }
+
+  async function savePlayerNote(playerId: string) {
+    const status = detail?.players.find((p) => p.playerId === playerId)?.rsvp?.status ?? null;
+    if (!status) {
+      setError("Set this player’s RSVP first, then save the note.");
+      return;
+    }
+    await submitRsvp(status, playerId);
+  }
+
+  const selfNoteDirty = (detail?.myRsvp?.note ?? "") !== note;
+
+  function playerNoteDirty(playerId: string): boolean {
+    return playerNotes[playerId] !== undefined &&
+      playerNotes[playerId] !== (detail?.players.find((p) => p.playerId === playerId)?.rsvp?.note ?? "");
   }
 
   async function saveEdit(submit: React.FormEvent) {
@@ -450,7 +487,10 @@ export function EventPage() {
         <CardHeader>
           <CardTitle>RSVP</CardTitle>
           <CardDescription>
-            Yes {detail.event.counts.yes} · No {detail.event.counts.no} · Maybe {detail.event.counts.maybe}
+            {detail.event.playerCounts.yes} of {detail.event.rosterSize} player
+            {detail.event.rosterSize === 1 ? "" : "s"} available · {detail.event.playersNoReply} no reply.
+            Staff: Yes {detail.event.staffCounts.yes} · No {detail.event.staffCounts.no} · Maybe{" "}
+            {detail.event.staffCounts.maybe}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -474,6 +514,18 @@ export function EventPage() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Optional note, such as arriving late"
               />
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={pending || !selfNoteDirty} onClick={() => void saveSelfNote()}>
+                  Save note
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {!detail.myRsvp?.status
+                    ? "Pick Yes, No, or Maybe to save a note."
+                    : selfNoteDirty
+                      ? "Unsaved note"
+                      : "Note saved"}
+                </span>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">RSVP is closed because this date was cancelled.</p>
@@ -485,7 +537,7 @@ export function EventPage() {
                 .map((player) => (
               <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
                 <p className="text-sm font-medium">
-                  {player.canRsvp ? `RSVP for ${player.playerName}` : `Record RSVP for ${player.playerName}`}
+                  {player.canRsvp ? `RSVP for ${player.playerLabel}` : `Record RSVP for ${player.playerLabel}`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {RSVP_STATUSES.map((status) => (
@@ -507,6 +559,23 @@ export function EventPage() {
                   }
                   placeholder="Optional note for this player"
                 />
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !player.rsvp?.status || !playerNoteDirty(player.playerId)}
+                    onClick={() => void savePlayerNote(player.playerId)}
+                  >
+                    Save note
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {!player.rsvp?.status
+                      ? "Set an RSVP to save a note."
+                      : playerNoteDirty(player.playerId)
+                        ? "Unsaved note"
+                        : "Note saved"}
+                  </span>
+                </div>
               </div>
                 ))
             : null}
@@ -526,7 +595,7 @@ export function EventPage() {
               <>
                 {detail.unanswered.players.map((player) => (
                   <p key={player.id} className="text-sm">
-                    {player.name} · player
+                    {player.label} · player
                   </p>
                 ))}
                 {detail.unanswered.members.map((member) => (
@@ -557,7 +626,7 @@ export function EventPage() {
             detail.players.map((player) => (
               <div key={player.playerId} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
                 <div>
-                  <p className="font-medium">{player.playerName}</p>
+                  <p className="font-medium">{player.playerLabel}</p>
                   {player.rsvp?.note ? (
                     <p className="text-xs text-muted-foreground">{player.rsvp.note}</p>
                   ) : null}
@@ -644,7 +713,7 @@ export function EventPage() {
             {detail.players.map((player) => (
               <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">{player.playerName}</p>
+                  <p className="font-medium">{player.playerLabel}</p>
                   <Badge variant="outline">
                     {player.attendance ? attendanceLabel(player.attendance) : "Unmarked"}
                   </Badge>

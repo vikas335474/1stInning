@@ -28,47 +28,103 @@ export const privacyDoc: LegalDoc = {
   navLabel: "Privacy",
   title: "Privacy and children’s data | 1stInning",
   description:
-    "How 1stInning handles team, player, and family data: who runs the service, who can see children’s contact details and photos, how guardian access works, and how to request deletion.",
+    "How 1stInning handles team, player, and family data: who runs the service, what we collect, who can see children’s contact details and photos, how guardian access and roles work, how long we keep data, and how to request access or deletion.",
   heading: "Privacy and children’s data",
-  lead: "1stInning helps volunteer coaches collect availability and keep an attendance record. This page explains what we store, who can see it, and how to remove it.",
+  lead: "1stInning helps volunteer coaches collect availability and keep an attendance record. Teams often include children, so this policy explains in plain language what we collect, who can see it, how long we keep it, and the choices you have. This is a starting policy and may be updated.",
   updated,
   sections: [
     {
-      heading: "Who runs the service",
+      heading: "Who runs the service and how to contact us",
       body: [
-        "1stInning is a free team-management tool for volunteer coaches, managers, and families, reached at the1stinning.com.",
-        `You can contact the person who operates the service at ${TRUST_CONTACT_EMAIL} for any privacy question, access request, or deletion request.`,
+        "1stInning is a team-management tool for volunteer coaches, managers, players, and families, reached at the1stinning.com. It is offered free for volunteer coaches.",
+        `For any privacy question, or to ask for access to, correction of, or deletion of data, email ${TRUST_CONTACT_EMAIL}. Please write from the email address on the account so we can verify the request.`,
+        "The person who controls the data stored in 1stInning for a given team is usually that team’s owner (the coach or club that created it). 1stInning stores and processes the data on their behalf and for the purpose of running the service.",
       ],
     },
     {
-      heading: "What we store",
+      heading: "What we collect",
       body: [
-        "Account holders: your name, email address, and a hashed password. Email sign-in links are one-time and time limited.",
-        "Players: a coach or owner adds each player’s name, and may add a jersey number, position, notes, a photo, and contact details such as an email, phone number, address, and a guardian’s name, email, and phone.",
-        "Team activity: events, RSVP replies and notes, attendance marks, announcements, and event comments.",
-        "We do not sell data, show ads, or use the data for advertising.",
+        "Account holders: your name, email address, and a password, which is stored only as a salted hash and never in plain text.",
+        "Players: the coach or owner adds each player’s name, and may add a jersey number, position, notes, a photo, and contact details such as an email, phone number, postal address, and a guardian’s name, email, and phone number.",
+        "Team activity: the events you create, RSVP replies and their notes, attendance marks (including who recorded each mark and when), team announcements, and event comments.",
+        "Technical data needed to run the service: a session cookie to keep you signed in, and server logs with basic request information. We do not use advertising or third-party tracking cookies.",
+        "We do not sell personal data, show ads, or use the data to profile anyone for advertising.",
       ],
     },
     {
-      heading: "Who can see children’s contact details and photos",
+      heading: "Children’s data",
       body: [
-        "Player contact details (email, phone, address, and guardian contacts) are visible only to the coaches and owners of that team. Players and parents viewing the roster do not see other families’ contact details.",
-        "Player photos are served only to signed-in members of the same team.",
-        "A team’s data is never shared with another team. Each request is checked against the signed-in member’s team and role.",
+        "Many teams include children. A child’s details are added by the coach or by a parent or guardian, not by the child signing up alone.",
+        "By adding a child or a child’s contact details, the person adding them confirms they have the right to do so, which for a child means the permission of that child’s parent or guardian.",
+        "A guardian can ask the team owner, or us, to see, correct, or delete the details held about their child at any time using the contact above.",
       ],
     },
     {
-      heading: "How guardian access works",
+      heading: "Who can see what",
       body: [
-        "A coach or owner can link a parent or guardian account to a specific player. A linked guardian can RSVP for that player and see the team schedule and roster for their role.",
-        "A guardian’s actions affect only the player they are linked to. Removing the link removes that access.",
+        "Roles. Each person on a team is an owner, a coach, a parent or guardian, or a player. What someone can see depends on their role and the team they belong to.",
+        "Contact details. Player and guardian contact details (email, phone, address) are visible only to the owners and coaches of that team. Parents and players viewing the roster do not see other families’ contact details.",
+        "Photos. A player’s photo is served only to signed-in members of the same team.",
+        "Team isolation. A team’s data is never shared with another team. Every request is checked against the signed-in member’s team and role before any data is returned.",
       ],
     },
     {
-      heading: "How to request deletion",
+      heading: "How guardian access and roles work",
       body: [
-        `To delete an account, a team, or a single player’s record, email ${TRUST_CONTACT_EMAIL} from the address on the account, or ask the team owner to remove a player from the roster.`,
-        "Removing a team deletes its players, events, RSVPs, attendance, messages, and comments. Removing a player deletes that player’s RSVPs and attendance.",
+        "A coach or owner can link a parent or guardian account to a specific player. A linked guardian can RSVP for that player and view the team schedule and roster appropriate to their role.",
+        "A guardian’s actions affect only the player they are linked to. When the link is removed, that access ends.",
+        "Invitations are sent by link or email and expire after a set time. The person opening an invite joins only the team and role named in it.",
+      ],
+    },
+    {
+      heading: "How we use the data",
+      body: [
+        "To run the team: to show the roster, collect availability, record attendance, produce simple insights, and let members message and comment within the team.",
+        "To send notices: when an email address is on file, the service can email event notices and RSVP reminders. When email is not available, those notices are shown in the app instead.",
+        "We do not use the data for advertising and do not sell it.",
+      ],
+    },
+    {
+      heading: "Email and sign-in",
+      body: [
+        "Sign-in uses a password or a one-time, time-limited email link, and new accounts confirm their email before first sign-in.",
+        "Outgoing email (confirmation, sign-in links, invitations, and reminders) is delivered through a third-party email provider acting on our behalf.",
+      ],
+    },
+    {
+      heading: "Where data is stored and who processes it",
+      body: [
+        "Data is stored with reputable cloud hosting and database providers that process it on our behalf to run the service. They are not permitted to use it for their own purposes.",
+        "We share personal data with these service providers only as needed to operate 1stInning, and otherwise only where the law requires it.",
+      ],
+    },
+    {
+      heading: "How long we keep data",
+      body: [
+        "We keep a team’s data for as long as the team is active so the roster, schedule, and attendance record stay available.",
+        "When a team or account is deleted, its data is removed. Deleting a team removes its players, events, RSVPs, attendance, announcements, and comments. Deleting a player removes that player’s RSVPs and attendance.",
+        "You can export your roster and attendance as CSV at any time to keep your own copy.",
+      ],
+    },
+    {
+      heading: "Your rights and choices",
+      body: [
+        "You can ask to see the data held about you or your child, to correct it, or to delete it.",
+        `Coaches and owners can edit or remove a player directly on the roster. For anything else, email ${TRUST_CONTACT_EMAIL} from the account’s email address.`,
+        "Depending on where you live, you may have additional rights under local data-protection law; we will honour those rights where they apply.",
+      ],
+    },
+    {
+      heading: "Security",
+      body: [
+        "Passwords are stored only as salted hashes. Every request is checked against the signed-in member’s team and role, and player photos are served only to team members.",
+        "No online service can be guaranteed perfectly secure, so please use a strong, unique password and keep your sign-in details private.",
+      ],
+    },
+    {
+      heading: "Changes to this policy",
+      body: [
+        "We may update this policy as the service changes. The date at the top shows when it was last updated, and significant changes will be reflected here.",
       ],
     },
   ],

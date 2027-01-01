@@ -98,7 +98,7 @@ export function InsightsPage() {
                   className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
                 >
                   <div>
-                    <p className="font-medium">{player.name}</p>
+                    <p className="font-medium">{player.label}</p>
                     <p className="text-xs text-muted-foreground">
                       {player.attended} attended · {player.missed} missed
                       {player.excused ? ` · ${player.excused} excused` : ""}
@@ -126,7 +126,7 @@ export function InsightsPage() {
                     <p className="mb-2 text-sm font-medium">Most</p>
                     {insights.mostPlayed.map((player) => (
                       <p key={player.playerId} className="text-sm">
-                        {player.name} · {player.matchAppearances}{" "}
+                        {player.label} · {player.matchAppearances}{" "}
                         {player.matchAppearances === 1 ? "appearance" : "appearances"}
                       </p>
                     ))}
@@ -135,7 +135,7 @@ export function InsightsPage() {
                     <p className="mb-2 text-sm font-medium">Least</p>
                     {insights.leastPlayed.map((player) => (
                       <p key={player.playerId} className="text-sm">
-                        {player.name} · {player.matchAppearances}{" "}
+                        {player.label} · {player.matchAppearances}{" "}
                         {player.matchAppearances === 1 ? "appearance" : "appearances"}
                       </p>
                     ))}

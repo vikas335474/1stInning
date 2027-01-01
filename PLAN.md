@@ -40,7 +40,7 @@ These come from coach feedback on tools in the same space and block a confident 
 
 3. **Bridge the unanswered families and low-friction joining.** On the "who has not responded" list, add a one-tap "Copy reminder message" that pre-fills the event details and a direct link so a coach can paste it into a text or chat app for families who ignore in-app notices. Set honest expectations in the helper copy. Audit the invite link → open on a phone browser → RSVP path so a parent can respond on a phone without installing the app.
 
-4. **Tighten the coach's daily view (Team Home).** Confirm Team Home shows, at a glance and without extra clicks, the next event, the RSVP summary counts, a direct attendance/next action, and the latest team note or announcement.
+4. **Tighten the coach's daily view (Team Home).** Confirm Team Home shows, at a glance and without extra clicks, the next event, the RSVP summary counts, a direct attendance/next action, and the latest team note or announcement. Also audit the end-to-end core-loop handoff (create team → add/invite families → post the week → collect RSVPs → mark attendance → send a note) so each completed step clearly points to the next without dead ends.
 
 5. **Real-device and pilot checklist.** Keep a short test script for the first-use flow on a real phone browser (incognito, app not installed) and for watching 3–5 volunteer coaches run the full core loop.
 

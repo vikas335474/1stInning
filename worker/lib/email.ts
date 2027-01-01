@@ -26,7 +26,7 @@ export async function sendEmail(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: "1stInning <noreply@1stinning.com>",
+      from: "1stInning <admin@the1stinning.com>",
       to: [input.to],
       subject: input.subject,
       text: input.text,

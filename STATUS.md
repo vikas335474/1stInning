@@ -6,7 +6,7 @@ The six MVP build phases from the product specification are implemented and push
 
 The published app is private. Only a signed-in owner can open it. It has no custom domain yet.
 
-Live sign-up was still failing with a 500 after earlier publishes. The latest published code changes the hosted API handler so it can accept the request shapes the host sends. That live sign-up path has not been rechecked from this environment, because the private app turns away requests that are not signed in. Confirmation email on the live app also needs Resend to accept the sender address. `RESEND_API_KEY` is bound to the app.
+Live sign-up was still failing with a 500 after earlier publishes. The latest published code changes the hosted API handler so it can accept the request shapes the host sends. That live sign-up path has not been rechecked from this environment, because the private app turns away requests that are not signed in. Confirmation email on the live app is sent as `1stInning <admin@the1stinning.com>` and needs Resend to accept that sender. `RESEND_API_KEY` is bound to the app.
 
 ## Build phases
 

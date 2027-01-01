@@ -80,7 +80,7 @@ npx wrangler d1 migrations apply first-inning-db --remote
 npx wrangler secret put RESEND_API_KEY
 ```
 
-12. In Resend, verify `the1stinning.com` and allow a sender on that domain. The app currently sends as `noreply@1stinning.com`. Before the Cloudflare site sends mail, that sender has to become an address on `the1stinning.com`, and Resend has to accept it.
+12. In Resend, verify `the1stinning.com` and allow `admin@the1stinning.com` as a sender. The app sends confirmation, invite, and notice email as `1stInning <admin@the1stinning.com>`. Resend has to accept that sender before those emails can be delivered.
 
 13. Attach the domain to the Worker. In `wrangler.jsonc`:
 

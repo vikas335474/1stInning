@@ -116,7 +116,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 
 ## Published app
 
-The live app is private. Sign-up on that copy sends a confirmation email and does not print the link in a browser. If Resend rejects the send, sign-up returns an error and the account stays unconfirmed.
+The live app is private. Sign-up on that copy sends a confirmation email from `1stInning <admin@the1stinning.com>` and does not print the link in a browser. If Resend rejects the send, sign-up returns an error and the account stays unconfirmed. Resend must allow that sender on `the1stinning.com`.
 
 The published database starts empty. Create an account, confirm it, then create a team. The local demo login does not exist on the published app.
 

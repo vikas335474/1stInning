@@ -269,6 +269,7 @@ export const attendance = sqliteTable(
     eventId: text("event_id").references(() => events.id, { onDelete: "cascade" }),
     playerId: text("player_id").references(() => players.id, { onDelete: "cascade" }),
     status: text("status"),
+    markedBy: text("marked_by").references(() => users.id),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

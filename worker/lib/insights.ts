@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { sportLabels } from "../../shared/sports";
 import { attendance, events, players } from "../db/schema";
 import type { Env } from "../env";
+import { isEligibleSession } from "./time";
 
 export type PlayerInsight = {
   playerId: string;
@@ -74,7 +75,9 @@ export async function computeTeamInsights(env: Env, teamId: string, sport: strin
     let matchRecorded = 0;
     for (const mark of playerMarks) {
       const event = mark.eventId ? eventById.get(mark.eventId) : undefined;
-      if (!event || event.status === "cancelled") continue;
+      // Only completed, eligible sessions count. Future or cancelled sessions
+      // are drafts and never change a player's rate or ranking.
+      if (!event || !isEligibleSession(event, now)) continue;
       if (mark.status === "excused") {
         excused += 1;
         continue;

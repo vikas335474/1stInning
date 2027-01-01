@@ -809,7 +809,7 @@ eventRoutes.put("/:teamId/events/:eventId/attendance", async (c) => {
     if (existing) {
       await db
         .update(attendance)
-        .set({ status: mark.status, updatedAt: timestamp })
+        .set({ status: mark.status, markedBy: access.user.id, updatedAt: timestamp })
         .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
     } else {
       await db.insert(attendance).values({
@@ -818,6 +818,7 @@ eventRoutes.put("/:teamId/events/:eventId/attendance", async (c) => {
         eventId: event.id,
         playerId,
         status: mark.status,
+        markedBy: access.user.id,
         createdAt: timestamp,
         updatedAt: timestamp,
       });
@@ -839,40 +840,72 @@ eventRoutes.post("/:teamId/events/:eventId/attendance/copy-rsvp", async (c) => {
   if (!event) {
     return c.json({ error: "Event not found." }, 404);
   }
+  const body = await readJson(c.req.raw).catch(() => ({}) as Record<string, unknown>);
+  const mode = body.mode === "overwrite" ? "overwrite" : "fill";
+  const preview = body.preview === true;
   const db = drizzle(c.env.DB);
   const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
   const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
-  const timestamp = nowIso();
+  const attendanceRows = await db.select().from(attendance).where(eq(attendance.eventId, event.id));
+  const existingByPlayer = new Map(attendanceRows.map((row) => [row.playerId, row]));
+
+  // Build a plan. "fill" only sets players who have no mark yet, so manual
+  // corrections are never silently overwritten. "overwrite" also replaces
+  // existing marks that differ, and keeps an undo snapshot.
+  const plan: { playerId: string; status: string; previousStatus: string | null }[] = [];
+  let willAdd = 0;
+  let willChange = 0;
+  let willKeepManual = 0;
   for (const player of roster) {
     const rsvp = rsvpRows.find((row) => row.respondentKey === playerRespondentKey(player.id));
     if (!rsvp || (rsvp.status !== "yes" && rsvp.status !== "no")) {
       continue;
     }
     const status = rsvp.status === "yes" ? "present" : "absent";
-    const existing = await db
-      .select()
-      .from(attendance)
-      .where(and(eq(attendance.eventId, event.id), eq(attendance.playerId, player.id)))
-      .get();
+    const existing = existingByPlayer.get(player.id);
+    if (!existing || !existing.status) {
+      willAdd += 1;
+      plan.push({ playerId: player.id, status, previousStatus: null });
+    } else if (existing.status === status) {
+      // Already matches the RSVP; nothing to do.
+      continue;
+    } else if (mode === "overwrite") {
+      willChange += 1;
+      plan.push({ playerId: player.id, status, previousStatus: existing.status });
+    } else {
+      willKeepManual += 1;
+    }
+  }
+
+  if (preview) {
+    return c.json({ preview: { mode, willAdd, willChange, willKeepManual } });
+  }
+
+  const timestamp = nowIso();
+  const undo: { playerId: string; status: string | null }[] = [];
+  for (const item of plan) {
+    undo.push({ playerId: item.playerId, status: item.previousStatus });
+    const existing = existingByPlayer.get(item.playerId);
     if (existing) {
       await db
         .update(attendance)
-        .set({ status, updatedAt: timestamp })
+        .set({ status: item.status, markedBy: access.user.id, updatedAt: timestamp })
         .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
     } else {
       await db.insert(attendance).values({
         id: newId(),
         teamId: access.team.id,
         eventId: event.id,
-        playerId: player.id,
-        status,
+        playerId: item.playerId,
+        status: item.status,
+        markedBy: access.user.id,
         createdAt: timestamp,
         updatedAt: timestamp,
       });
     }
   }
   const detail = await eventDetail(c.env, access, event.id);
-  return c.json(detail);
+  return c.json({ ...detail, copy: { mode, added: willAdd, changed: willChange, keptManual: willKeepManual, undo } });
 });
 
 eventRoutes.get("/:teamId/players/:playerId/attendance", async (c) => {

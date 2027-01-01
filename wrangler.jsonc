@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
   "assets": {
+    // Serve marketing pages at their canonical no-trailing-slash URL
+    // (e.g. /sports/cricket). A request with a trailing slash is 308-redirected
+    // to the canonical form so the served URL, internal links, canonical tags,
+    // and the sitemap all agree.
+    "html_handling": "drop-trailing-slash",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },

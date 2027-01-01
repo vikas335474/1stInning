@@ -118,6 +118,21 @@ export type EventDetail = {
   };
   notices: { id: string; message: string; dueAt: string }[];
   reminder?: { stored: number; emailed: number; fallback: boolean; message: string };
+  copy?: CopyResult;
+};
+
+export type CopyMode = "fill" | "overwrite";
+
+export type CopyPreview = {
+  preview: { mode: CopyMode; willAdd: number; willChange: number; willKeepManual: number };
+};
+
+export type CopyResult = {
+  mode: CopyMode;
+  added: number;
+  changed: number;
+  keptManual: number;
+  undo: { playerId: string; status: string | null }[];
 };
 
 export type AttendanceHistoryItem = {

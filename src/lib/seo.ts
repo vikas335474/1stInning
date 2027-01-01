@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { alternatives, homeMeta, sports } from "../../shared/marketing";
+import { legalBySlug } from "../../shared/legal";
 import { faqs } from "../../shared/faq";
 import { DEFAULT_SITE_ORIGIN } from "../../shared/site";
 import { walkthroughMeta, walkthroughSteps } from "../../shared/walkthrough";
@@ -44,7 +45,15 @@ function upsertJsonLd(id: string, data: unknown) {
   element.textContent = JSON.stringify(data);
 }
 
-export function metaForPath(pathname: string): PageMeta {
+export function normalizePath(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    return pathname.replace(/\/+$/, "");
+  }
+  return pathname || "/";
+}
+
+export function metaForPath(rawPathname: string): PageMeta {
+  const pathname = normalizePath(rawPathname);
   if (pathname === "/") {
     return { ...homeMeta, path: "/", index: true };
   }
@@ -59,6 +68,11 @@ export function metaForPath(pathname: string): PageMeta {
       path: pathname,
       index: true,
     };
+  }
+  const legalSlug = pathname.match(/^\/(privacy|terms|support)$/)?.[1];
+  if (legalSlug && legalBySlug[legalSlug]) {
+    const doc = legalBySlug[legalSlug];
+    return { title: doc.title, description: doc.description, path: pathname, index: true };
   }
   const alternative = pathname.match(/^\/alternatives\/([^/]+)$/)?.[1];
   if (alternative && alternatives[alternative]) {

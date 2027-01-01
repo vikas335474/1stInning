@@ -219,6 +219,9 @@ export function publicPaths(): string[] {
     "/",
     "/walkthrough",
     "/faq",
+    "/privacy",
+    "/terms",
+    "/support",
     ...Object.keys(alternatives).map((slug) => `/alternatives/${slug}`),
     ...Object.keys(sports).map((slug) => `/sports/${slug}`),
   ];

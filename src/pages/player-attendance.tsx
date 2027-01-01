@@ -71,11 +71,22 @@ export function PlayerAttendancePage() {
                         {item.typeLabel} · {formatWhen(item.startsAt)}
                       </CardDescription>
                     </div>
-                    <Badge variant="secondary">{item.status}</Badge>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge variant="secondary">{item.status}</Badge>
+                      {item.eventStatus !== "cancelled" &&
+                      item.startsAt &&
+                      Date.parse(item.startsAt) > Date.now() ? (
+                        <Badge variant="outline">Draft</Badge>
+                      ) : null}
+                    </div>
                   </div>
                 </CardHeader>
                 {item.eventStatus === "cancelled" ? (
                   <CardContent className="text-muted-foreground">This date was cancelled.</CardContent>
+                ) : item.startsAt && Date.parse(item.startsAt) > Date.now() ? (
+                  <CardContent className="text-muted-foreground">
+                    This session hasn’t started yet, so this mark is a draft and isn’t counted.
+                  </CardContent>
                 ) : null}
               </Card>
             </Link>

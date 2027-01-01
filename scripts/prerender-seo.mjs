@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { faqs } from "../shared/faq.ts";
 import { alternatives, comparisonRows, homeMeta, sports } from "../shared/marketing.ts";
+import { legalDocs } from "../shared/legal.ts";
 import { DEFAULT_SITE_ORIGIN } from "../shared/site.ts";
 import { walkthroughMeta, walkthroughSteps } from "../shared/walkthrough.ts";
 
@@ -188,6 +189,25 @@ for (const [slug, copy] of Object.entries(alternatives)) {
 
 for (const [slug, copy] of Object.entries(sports)) {
   pages.push([`/sports/${slug}`, copy.title, copy.description, copy.heading, copy.lead, ""]);
+}
+
+for (const doc of legalDocs) {
+  const sections = doc.sections
+    .map(
+      (section) =>
+        `<section><h2>${escapeHtml(section.heading)}</h2>${section.body
+          .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
+          .join("")}</section>`,
+    )
+    .join("");
+  pages.push([
+    doc.path,
+    doc.title,
+    doc.description,
+    doc.heading,
+    doc.lead,
+    `${sections}<p>Last updated ${escapeHtml(doc.updated)}.</p>`,
+  ]);
 }
 
 const clientShell = path.join(root, "..", "dist", "client", "index.html");

@@ -3,12 +3,13 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { readSiteSettings, recordAdminEvent } from "../lib/site";
 import { isSportId, sportDisplayName, sportLabels } from "../../shared/sports";
-import { players, teamMembers, teams } from "../db/schema";
+import { eventTypeLabel, isRsvpStatus } from "../../shared/events";
+import { attendance, events, players, rsvps, teamMembers, teams } from "../db/schema";
 import type { Env, PublicUser } from "../env";
 import { getMembership, getTeam, membershipCanManage } from "../lib/access";
 import { newId } from "../lib/crypto";
 import { getSessionUser } from "../lib/session";
-import { nowIso } from "../lib/time";
+import { hasStarted, isEligibleSession, nowIso } from "../lib/time";
 import { setAccountMetric, setTeamMetric } from "../lib/usage";
 import { optionalString, readJson, requiredString } from "../lib/validate";
 
@@ -291,6 +292,91 @@ teamRoutes.post("/:teamId/rollover", async (c) => {
     { team: serializeTeam(created!, "owner"), rosterCopied: roster.length, archivedPrevious: archiveCurrent },
     201,
   );
+});
+
+// A useful landing for the team home: the next session with one direct action,
+// past registers that still need attendance, and the next setup step for a new
+// team. `generatedAt` is the "as of" time the page shows so stale data is
+// obvious.
+teamRoutes.get("/:teamId/home", async (c) => {
+  const user = c.get("user")!;
+  const teamId = c.req.param("teamId");
+  const membership = await getMembership(c.env, teamId, user.id);
+  const team = await getTeam(c.env, teamId);
+  if (!team || !membership) {
+    return c.json({ error: "Team not found." }, 404);
+  }
+  const canManage = membershipCanManage(membership);
+  const db = drizzle(c.env.DB);
+  const now = Date.now();
+  const roster = await db.select().from(players).where(eq(players.teamId, teamId));
+  const allEvents = await db.select().from(events).where(eq(events.teamId, teamId));
+  const liveEvents = allEvents.filter((event) => event.status !== "cancelled");
+
+  const upcoming = liveEvents
+    .filter((event) => !hasStarted(event.startsAt, now))
+    .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
+  const nextEvent = upcoming[0] ?? null;
+
+  let nextSession = null;
+  if (nextEvent) {
+    const eventRsvps = await db.select().from(rsvps).where(eq(rsvps.eventId, nextEvent.id));
+    let playersYes = 0;
+    const answeredPlayers = new Set<string>();
+    for (const row of eventRsvps) {
+      if (!row.status || !isRsvpStatus(row.status)) continue;
+      if (row.respondentKey?.startsWith("player:") && row.playerId) {
+        answeredPlayers.add(row.playerId);
+        if (row.status === "yes") playersYes += 1;
+      }
+    }
+    nextSession = {
+      id: nextEvent.id,
+      title: nextEvent.title,
+      typeLabel: eventTypeLabel(nextEvent.type ?? "", team.sport),
+      startsAt: nextEvent.startsAt,
+      endsAt: nextEvent.endsAt,
+      location: nextEvent.location,
+      rosterSize: roster.length,
+      playersYes,
+      playersNoReply: Math.max(roster.length - answeredPlayers.size, 0),
+    };
+  }
+
+  // Past registers needing review: eligible (started, not cancelled) sessions
+  // with no attendance marked yet. Coaches only.
+  let reviewNeeded: { id: string; title: string | null; startsAt: string | null; typeLabel: string }[] = [];
+  if (canManage && roster.length > 0) {
+    const markedEventIds = new Set(
+      (await db.select().from(attendance).where(eq(attendance.teamId, teamId))).map((row) => row.eventId),
+    );
+    reviewNeeded = liveEvents
+      .filter((event) => isEligibleSession({ status: event.status, startsAt: event.startsAt }, now))
+      .filter((event) => !markedEventIds.has(event.id))
+      .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt)))
+      .slice(0, 5)
+      .map((event) => ({
+        id: event.id,
+        title: event.title,
+        startsAt: event.startsAt,
+        typeLabel: eventTypeLabel(event.type ?? "", team.sport),
+      }));
+  }
+
+  return c.json({
+    team: serializeTeam(team, membership.role),
+    canManage,
+    generatedAt: nowIso(),
+    summary: {
+      rosterSize: roster.length,
+      upcomingCount: upcoming.length,
+      hasPlayers: roster.length > 0,
+      hasEvents: liveEvents.length > 0,
+    },
+    nextSession,
+    reviewNeeded,
+  });
+
 });
 
 teamRoutes.patch("/:teamId", async (c) => {

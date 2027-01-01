@@ -323,6 +323,19 @@ export function EventPage() {
   const started =
     Boolean(detail.event.startsAt) && Date.parse(detail.event.startsAt as string) <= Date.now();
   const draftSession = !cancelled && !started;
+  const info = detail.reminderInfo;
+  const channelText =
+    info && info.channels.length
+      ? info.channels.map((channel) => (channel === "in_app" ? "in-app notice" : "email")).join(" + ")
+      : "";
+  const remindReason =
+    info?.reason === "past"
+      ? "This session has already started, so RSVP reminders are off."
+      : info?.reason === "none"
+        ? "Everyone reachable has already responded, so there is no one to remind."
+        : info?.reason === "cancelled"
+          ? "This date is cancelled."
+          : null;
 
   return (
     <div className="space-y-5">
@@ -340,7 +353,9 @@ export function EventPage() {
       ))}
       {detail.reminder ? (
         <Alert>
-          <AlertTitle>Reminders stored</AlertTitle>
+          <AlertTitle>
+            {detail.reminder.skipped ? "Reminder skipped" : detail.reminder.stored > 0 ? "Reminders sent" : "Nothing to send"}
+          </AlertTitle>
           <AlertDescription>{detail.reminder.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -374,6 +389,125 @@ export function EventPage() {
             Cancel this date
           </Button>
         </div>
+      ) : null}
+
+      {detail.canManage ? (
+        <Card>
+          <CardHeader className="gap-1">
+            <CardTitle>Roll call</CardTitle>
+            <CardDescription>
+              Tap a status for each player. Copy from RSVP fills unmarked players only; overwriting is a
+              separate, confirmed step.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="sticky top-0 z-10 space-y-3 bg-background pb-2">
+              {draftSession ? (
+                <Alert>
+                  <AlertTitle>This session hasn’t started yet</AlertTitle>
+                  <AlertDescription>
+                    Marks you make now are a draft. They don’t count toward rates, rankings, or exports until{" "}
+                    {formatWhen(detail.event.startsAt)}.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {notice ? (
+                <Alert>
+                  <AlertTitle>Attendance updated</AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center gap-2">
+                    <span>{notice}</span>
+                    {copyUndo ? (
+                      <Button size="sm" variant="outline" disabled={copyBusy} onClick={() => void undoCopy()}>
+                        Undo copy
+                      </Button>
+                    ) : null}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {copyPreview ? (
+                <Alert>
+                  <AlertTitle>Preview copy from RSVP</AlertTitle>
+                  <AlertDescription className="space-y-2">
+                    <p>
+                      {copyPreview.willAdd} unmarked player{copyPreview.willAdd === 1 ? "" : "s"} would be filled.
+                      {copyPreview.willKeepManual > 0
+                        ? ` ${copyPreview.willKeepManual} existing manual mark${copyPreview.willKeepManual === 1 ? "" : "s"} would be kept.`
+                        : ""}
+                      {copyPreview.mode === "overwrite" && copyPreview.willChange > 0
+                        ? ` ${copyPreview.willChange} existing mark${copyPreview.willChange === 1 ? "" : "s"} would be replaced.`
+                        : ""}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" disabled={copyBusy} onClick={() => void applyCopy(copyPreview.mode)}>
+                        {copyPreview.mode === "overwrite"
+                          ? `Replace and fill (${copyPreview.willAdd + copyPreview.willChange})`
+                          : `Fill unmarked (${copyPreview.willAdd})`}
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={copyBusy} onClick={() => setCopyPreview(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" disabled={copyBusy} onClick={() => void previewCopy("fill")}>
+                  Copy from RSVP (fill unmarked)
+                </Button>
+                <Button variant="ghost" size="sm" disabled={copyBusy} onClick={() => void previewCopy("overwrite")}>
+                  Overwrite from RSVP…
+                </Button>
+              </div>
+            </div>
+            {detail.players.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Add players on the roster to take the register.</p>
+            ) : (
+              <div className="divide-y rounded-lg border">
+                {detail.players.map((player) => (
+                  <div
+                    key={player.playerId}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate font-medium">{player.playerLabel}</span>
+                      <Badge variant={player.attendance ? "secondary" : "outline"} className="shrink-0">
+                        {player.attendance ? attendanceLabel(player.attendance) : "—"}
+                      </Badge>
+                    </div>
+                    <div
+                      role="group"
+                      aria-label={`Attendance for ${player.playerLabel}`}
+                      className="flex flex-wrap gap-1"
+                    >
+                      {ATTENDANCE_STATUSES.map((status) => (
+                        <Button
+                          key={status}
+                          size="sm"
+                          variant={player.attendance === status ? "default" : "outline"}
+                          aria-label={`Mark ${player.playerLabel} ${attendanceLabel(status)}`}
+                          aria-pressed={player.attendance === status}
+                          className="focus-visible:ring-2 focus-visible:ring-ring"
+                          onClick={() => void markAttendance(player.playerId, status)}
+                        >
+                          {attendanceLabel(status)}
+                        </Button>
+                      ))}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Clear the mark for ${player.playerLabel}`}
+                        className="focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => void markAttendance(player.playerId, null)}
+                      >
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       ) : null}
 
       {editing && detail.canManage ? (
@@ -606,9 +740,25 @@ export function EventPage() {
               </>
             )}
             {!cancelled ? (
-              <Button variant="outline" disabled={pending} onClick={() => void remind()}>
-                Remind people who have not responded
-              </Button>
+              <div className="space-y-1">
+                <Button
+                  variant="outline"
+                  disabled={pending || !info?.canRemind}
+                  onClick={() => void remind()}
+                >
+                  {info && info.canRemind
+                    ? `Remind ${info.reachableCount} ${info.reachableCount === 1 ? "person" : "people"}${channelText ? ` by ${channelText}` : ""}`
+                    : "Remind people who have not responded"}
+                </Button>
+                {remindReason ? (
+                  <p className="text-xs text-muted-foreground">{remindReason}</p>
+                ) : info && info.canRemind ? (
+                  <p className="text-xs text-muted-foreground">
+                    Sends to {info.reachableCount} recipient{info.reachableCount === 1 ? "" : "s"} who still
+                    owe an RSVP. Repeated clicks within a minute are ignored.
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </CardContent>
         </Card>
@@ -639,105 +789,6 @@ export function EventPage() {
           )}
         </CardContent>
       </Card>
-
-      {detail.canManage ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Attendance</CardTitle>
-            <CardDescription>
-              Mark Present, Absent, Late, or Excused. Copy from RSVP fills unmarked players only (Yes as
-              present, No as absent) and never overwrites a manual mark unless you confirm it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {draftSession ? (
-              <Alert>
-                <AlertTitle>This session hasn’t started yet</AlertTitle>
-                <AlertDescription>
-                  Marks you make now are a draft. They stay separate and don’t count toward rates, rankings,
-                  or exports until {formatWhen(detail.event.startsAt)}.
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {notice ? (
-              <Alert>
-                <AlertTitle>Attendance updated</AlertTitle>
-                <AlertDescription className="flex flex-wrap items-center gap-2">
-                  <span>{notice}</span>
-                  {copyUndo ? (
-                    <Button size="sm" variant="outline" disabled={copyBusy} onClick={() => void undoCopy()}>
-                      Undo copy
-                    </Button>
-                  ) : null}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {copyPreview ? (
-              <Alert>
-                <AlertTitle>Preview copy from RSVP</AlertTitle>
-                <AlertDescription className="space-y-2">
-                  <p>
-                    {copyPreview.willAdd} unmarked player{copyPreview.willAdd === 1 ? "" : "s"} would be filled.
-                    {copyPreview.willKeepManual > 0
-                      ? ` ${copyPreview.willKeepManual} existing manual mark${copyPreview.willKeepManual === 1 ? "" : "s"} would be kept.`
-                      : ""}
-                    {copyPreview.mode === "overwrite" && copyPreview.willChange > 0
-                      ? ` ${copyPreview.willChange} existing mark${copyPreview.willChange === 1 ? "" : "s"} would be replaced.`
-                      : ""}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      disabled={copyBusy}
-                      onClick={() => void applyCopy(copyPreview.mode)}
-                    >
-                      {copyPreview.mode === "overwrite"
-                        ? `Replace and fill (${copyPreview.willAdd + copyPreview.willChange})`
-                        : `Fill unmarked (${copyPreview.willAdd})`}
-                    </Button>
-                    <Button size="sm" variant="ghost" disabled={copyBusy} onClick={() => setCopyPreview(null)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" disabled={copyBusy} onClick={() => void previewCopy("fill")}>
-                Copy from RSVP (fill unmarked)
-              </Button>
-              <Button variant="ghost" disabled={copyBusy} onClick={() => void previewCopy("overwrite")}>
-                Overwrite from RSVP…
-              </Button>
-            </div>
-            {detail.players.map((player) => (
-              <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">{player.playerLabel}</p>
-                  <Badge variant="outline">
-                    {player.attendance ? attendanceLabel(player.attendance) : "Unmarked"}
-                  </Badge>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {ATTENDANCE_STATUSES.map((status) => (
-                    <Button
-                      key={status}
-                      size="sm"
-                      variant={player.attendance === status ? "default" : "outline"}
-                      onClick={() => void markAttendance(player.playerId, status)}
-                    >
-                      {attendanceLabel(status)}
-                    </Button>
-                  ))}
-                  <Button size="sm" variant="ghost" onClick={() => void markAttendance(player.playerId, null)}>
-                    Clear
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardHeader>

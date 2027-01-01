@@ -6,6 +6,7 @@ import { invites, playerGuardians, players, teamMembers, users } from "../db/sch
 import type { Env, PublicUser } from "../env";
 import { getMembership, getTeam, membershipCanManage } from "../lib/access";
 import { newId, randomToken, sha256Hex } from "../lib/crypto";
+import { parseCsvRows } from "../lib/csv";
 import { isLoopbackRequest, sendEmail } from "../lib/email";
 import { getSessionUser } from "../lib/session";
 import { addMs, nowIso } from "../lib/time";
@@ -107,6 +108,210 @@ rosterRoutes.post("/:teamId/players", async (c) => {
     .get();
   await setTeamMetric(c.env, access.team.id, "roster_players", total?.value ?? 0);
   return c.json({ player: publicPlayer(player, true) }, 201);
+});
+
+// Map a CSV header cell to the player field it fills. Accepts the names the
+// roster export writes plus a few common synonyms, so a file exported from
+// 1stInning re-imports cleanly and a hand-made sheet still works.
+const IMPORT_FIELDS: Record<string, string> = {
+  name: "name",
+  player: "name",
+  player_name: "name",
+  full_name: "name",
+  jersey_number: "jerseyNumber",
+  jersey: "jerseyNumber",
+  number: "jerseyNumber",
+  "jersey_#": "jerseyNumber",
+  position: "position",
+  pos: "position",
+  email: "email",
+  player_email: "email",
+  phone: "phone",
+  player_phone: "phone",
+  mobile: "phone",
+  address: "address",
+  guardian_name: "guardianName",
+  guardian: "guardianName",
+  parent_name: "guardianName",
+  parent: "guardianName",
+  guardian_email: "guardianEmail",
+  parent_email: "guardianEmail",
+  guardian_phone: "guardianPhone",
+  parent_phone: "guardianPhone",
+  notes: "notes",
+  note: "notes",
+};
+
+function normalizeHeader(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
+type ImportValidRow = {
+  row: number;
+  name: string;
+  values: {
+    jerseyNumber: string | null;
+    position: string | null;
+    notes: string | null;
+    email: string | null;
+    phone: string | null;
+    address: string | null;
+    guardianName: string | null;
+    guardianEmail: string | null;
+    guardianPhone: string | null;
+  };
+  duplicate: boolean;
+};
+type ImportErrorRow = { row: number; message: string };
+
+function dedupeKey(name: string, jerseyNumber: string | null | undefined): string {
+  return `${name.trim().toLowerCase()}|${(jerseyNumber ?? "").trim().toLowerCase()}`;
+}
+
+function parseRoster(
+  csv: string,
+  existingKeys: Set<string>,
+): { valid: ImportValidRow[]; errors: ImportErrorRow[]; recognizedHeaders: string[]; total: number } | { error: string } {
+  const rows = parseCsvRows(csv);
+  if (rows.length === 0) {
+    return { error: "The file is empty." };
+  }
+  const header = rows[0]!.map(normalizeHeader);
+  const mapped = header.map((cell) => IMPORT_FIELDS[cell] ?? null);
+  if (!mapped.includes("name")) {
+    return {
+      error:
+        "The first row must be a header with at least a \"name\" column. Other columns such as jersey_number, position, email, and phone are optional.",
+    };
+  }
+  const recognizedHeaders = header.filter((_, index) => mapped[index]);
+  const valid: ImportValidRow[] = [];
+  const errors: ImportErrorRow[] = [];
+  const seen = new Set(existingKeys);
+  const dataRows = rows.slice(1);
+  for (let index = 0; index < dataRows.length; index += 1) {
+    const cells = dataRows[index]!;
+    const rowNumber = index + 2; // 1-based, after the header
+    const record: Record<string, unknown> = {};
+    for (let col = 0; col < header.length; col += 1) {
+      const field = mapped[col];
+      if (!field) continue;
+      record[field] = cells[col] ?? "";
+    }
+    const name = requiredString(record.name, 80);
+    if (!name) {
+      errors.push({ row: rowNumber, message: "Missing or too-long player name." });
+      continue;
+    }
+    const contact = readContact(record);
+    if ("error" in contact) {
+      errors.push({ row: rowNumber, message: contact.error ?? "Invalid contact detail." });
+      continue;
+    }
+    const jerseyNumber = optionalString(record.jerseyNumber, 8);
+    const key = dedupeKey(name, jerseyNumber);
+    const duplicate = seen.has(key);
+    seen.add(key);
+    valid.push({
+      row: rowNumber,
+      name,
+      duplicate,
+      values: {
+        jerseyNumber,
+        position: optionalString(record.position, 40),
+        notes: optionalString(record.notes, 240),
+        ...contact,
+      },
+    });
+  }
+  return { valid, errors, recognizedHeaders, total: dataRows.length };
+}
+
+rosterRoutes.post("/:teamId/players/import", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can change the roster." }, 403);
+  }
+  const body = await readJson(c.req.raw);
+  const csv = typeof body.csv === "string" ? body.csv : "";
+  if (!csv.trim()) {
+    return c.json({ error: "Paste CSV text or choose a CSV file to import." }, 400);
+  }
+  if (csv.length > 1_000_000) {
+    return c.json({ error: "That file is too large. Import up to about 1 MB at a time." }, 400);
+  }
+  const preview = body.preview === true;
+  const skipDuplicates = body.skipDuplicates !== false;
+  const db = drizzle(c.env.DB);
+  const existing = await db.select().from(players).where(eq(players.teamId, access.team.id));
+  const existingKeys = new Set(existing.map((row) => dedupeKey(row.name, row.jerseyNumber)));
+  const parsed = parseRoster(csv, existingKeys);
+  if ("error" in parsed) {
+    return c.json({ error: parsed.error }, 400);
+  }
+  const duplicateCount = parsed.valid.filter((row) => row.duplicate).length;
+  const toAdd = skipDuplicates ? parsed.valid.filter((row) => !row.duplicate) : parsed.valid;
+  const summary = {
+    total: parsed.total,
+    valid: parsed.valid.length,
+    duplicates: duplicateCount,
+    willAdd: toAdd.length,
+    recognizedHeaders: parsed.recognizedHeaders,
+    errors: parsed.errors,
+  };
+  if (preview) {
+    return c.json({
+      preview: {
+        ...summary,
+        sample: parsed.valid.slice(0, 8).map((row) => ({
+          row: row.row,
+          name: row.name,
+          jerseyNumber: (row.values.jerseyNumber as string | null) ?? null,
+          duplicate: row.duplicate,
+        })),
+      },
+    });
+  }
+  const timestamp = nowIso();
+  for (const row of toAdd) {
+    const v = row.values;
+    await db.insert(players).values({
+      id: newId(),
+      teamId: access.team.id,
+      name: row.name,
+      jerseyNumber: v.jerseyNumber,
+      position: v.position,
+      notes: v.notes,
+      email: v.email,
+      phone: v.phone,
+      address: v.address,
+      guardianName: v.guardianName,
+      guardianEmail: v.guardianEmail,
+      guardianPhone: v.guardianPhone,
+      userId: null,
+      photoData: null,
+      photoType: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+  const total = await db
+    .select({ value: count() })
+    .from(players)
+    .where(eq(players.teamId, access.team.id))
+    .get();
+  await setTeamMetric(c.env, access.team.id, "roster_players", total?.value ?? 0);
+  if (toAdd.length > 0) {
+    await recordAdminEvent(
+      c.env,
+      "roster_import",
+      `${access.team.name}: imported ${toAdd.length} player${toAdd.length === 1 ? "" : "s"} from CSV`,
+    );
+  }
+  return c.json({ imported: { added: toAdd.length, ...summary } });
 });
 
 function readContact(body: Record<string, unknown>) {

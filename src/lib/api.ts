@@ -62,6 +62,25 @@ export type Team = {
   };
 };
 
+export type TeamHome = {
+  team: Team;
+  canManage: boolean;
+  generatedAt: string;
+  summary: { rosterSize: number; upcomingCount: number; hasPlayers: boolean; hasEvents: boolean };
+  nextSession: {
+    id: string;
+    title: string | null;
+    typeLabel: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    location: string | null;
+    rosterSize: number;
+    playersYes: number;
+    playersNoReply: number;
+  } | null;
+  reviewNeeded: { id: string; title: string | null; startsAt: string | null; typeLabel: string }[];
+};
+
 export type Player = {
   id: string;
   teamId: string;
@@ -123,7 +142,22 @@ export type EventDetail = {
     members: { userId: string; name: string; role: string }[];
   };
   notices: { id: string; message: string; dueAt: string }[];
-  reminder?: { stored: number; emailed: number; fallback: boolean; message: string };
+  reminderInfo?: {
+    reachableCount: number;
+    channels: string[];
+    canRemind: boolean;
+    reason: "cancelled" | "past" | "none" | null;
+    lastSentAt: string | null;
+  };
+  reminder?: {
+    stored: number;
+    emailed: number;
+    skipped?: boolean;
+    reachableCount?: number;
+    channels?: string[];
+    fallback: boolean;
+    message: string;
+  };
   copy?: CopyResult;
 };
 
@@ -151,6 +185,23 @@ export type AttendanceHistoryItem = {
   startsAt: string | null;
   eventStatus: string;
 };
+
+export type RosterImportSummary = {
+  total: number;
+  valid: number;
+  duplicates: number;
+  willAdd: number;
+  recognizedHeaders: string[];
+  errors: { row: number; message: string }[];
+};
+
+export type RosterImportPreview = {
+  preview: RosterImportSummary & {
+    sample: { row: number; name: string; jerseyNumber: string | null; duplicate: boolean }[];
+  };
+};
+
+export type RosterImportResult = { imported: RosterImportSummary & { added: number } };
 
 export type Member = {
   id: string;

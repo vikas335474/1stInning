@@ -5,7 +5,8 @@ import { ErrorState, LoadingState } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, ApiError, type Team } from "@/lib/api";
+import { api, ApiError, type Team, type TeamHome } from "@/lib/api";
+import { formatWhen } from "@/lib/datetime";
 import { sportArt, sportArtAlt } from "@/lib/sport-art";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
@@ -114,74 +115,134 @@ export function TeamLayout() {
 export function TeamHomePage() {
   const { teamId } = useParams();
   const { canManage } = useOutletContext<{ team: Team; canManage: boolean }>();
-  const [team, setTeam] = useState<Team | null>(null);
+  const [home, setHome] = useState<TeamHome | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!teamId) return;
-    void api<{ team: Team }>(`/api/teams/${teamId}`)
-      .then((data) => setTeam(data.team))
+    void api<TeamHome>(`/api/teams/${teamId}/home`)
+      .then((data) => setHome(data))
       .catch((err) => setError(err instanceof ApiError ? err.message : "Could not load this team."));
   }, [teamId]);
 
   if (error) return <ErrorState message={error} />;
-  if (!team) return <LoadingState label="Loading team home…" />;
+  if (!home) return <LoadingState label="Loading team home…" />;
+
+  const { team, summary, nextSession, reviewNeeded } = home;
+  const setup = !summary.hasPlayers
+    ? {
+        title: "Add your first players",
+        body: "Start the roster, then you can post a session and collect RSVPs. You can also import a CSV.",
+        to: `/teams/${team.id}/roster`,
+        action: "Open roster",
+      }
+    : !summary.hasEvents
+      ? {
+          title: `Post your first ${team.labels.practice.toLowerCase()} or ${team.labels.match.toLowerCase()}`,
+          body: "Add a date so the team can RSVP and you can take the register.",
+          to: `/teams/${team.id}/schedule`,
+          action: "Open schedule",
+        }
+      : summary.upcomingCount === 0
+        ? {
+            title: "Add your next session",
+            body: "There is nothing upcoming. Post the next date to keep RSVPs going.",
+            to: `/teams/${team.id}/schedule`,
+            action: "Open schedule",
+          }
+        : null;
 
   return (
     <div className="space-y-4">
       {canManage ? <CoachGuide teamId={team.id} /> : null}
-      <div className="grid gap-4 sm:grid-cols-2">
-      <HomeTile
-        title="Roster"
-        body="Players, photos, parents, and invite links."
-        to={`/teams/${team.id}/roster`}
-        action="Open roster"
-      />
-      <HomeTile
-        title={`${team.labels.practicePlural} and ${team.labels.matchPlural}`}
-        body={`Upcoming dates, RSVP, and attendance. This team uses “${team.labels.practice}” and “${team.labels.match}”.`}
-        to={`/teams/${team.id}/schedule`}
-        action="Open schedule"
-      />
-      <HomeTile
-        title="Messages"
-        body="Team announcements from coaches and owners."
-        to={`/teams/${team.id}/messages`}
-        action="Open messages"
-      />
-      <HomeTile
-        title="Insights"
-        body="Attendance rates and a weekly summary for the squad."
-        to={`/teams/${team.id}/insights`}
-        action="Open insights"
-      />
+
+      {setup ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{setup.title}</CardTitle>
+            <CardDescription>{setup.body}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button nativeButton={false} render={<Link to={setup.to} />}>
+              {setup.action}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {nextSession ? (
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <CardTitle>{nextSession.title}</CardTitle>
+                <CardDescription>
+                  {formatWhen(nextSession.startsAt)}
+                  {nextSession.location ? ` · ${nextSession.location}` : ""}
+                </CardDescription>
+              </div>
+              <Badge variant="secondary">Next {nextSession.typeLabel.toLowerCase()}</Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {nextSession.playersYes} of {nextSession.rosterSize} player
+              {nextSession.rosterSize === 1 ? "" : "s"} in · {nextSession.playersNoReply} no reply.
+            </p>
+            <Button nativeButton={false} render={<Link to={`/teams/${team.id}/schedule/${nextSession.id}`} />}>
+              {canManage ? "Open roll call" : "RSVP and details"}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {canManage && reviewNeeded.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Registers to review</CardTitle>
+            <CardDescription>
+              {reviewNeeded.length} past session{reviewNeeded.length === 1 ? "" : "s"} with no attendance marked
+              yet.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {reviewNeeded.map((session) => (
+              <Link
+                key={session.id}
+                to={`/teams/${team.id}/schedule/${session.id}`}
+                className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 hover:bg-muted/40"
+              >
+                <div>
+                  <p className="font-medium">{session.title}</p>
+                  <p className="text-xs text-muted-foreground">{formatWhen(session.startsAt)}</p>
+                </div>
+                <Badge variant="outline">Take register</Badge>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <div className="grid gap-2 sm:grid-cols-2">
+        <QuickLink to={`/teams/${team.id}/roster`} label="Roster" hint={`${summary.rosterSize} player${summary.rosterSize === 1 ? "" : "s"}`} />
+        <QuickLink to={`/teams/${team.id}/schedule`} label="Schedule" hint={`${summary.upcomingCount} upcoming`} />
+        <QuickLink to={`/teams/${team.id}/messages`} label="Messages" hint="Team announcements" />
+        <QuickLink to={`/teams/${team.id}/insights`} label="Insights" hint="Attendance and summary" />
       </div>
+
+      <p className="text-xs text-muted-foreground">As of {formatWhen(home.generatedAt)}. Reopen the team to refresh.</p>
     </div>
   );
 }
 
-function HomeTile({
-  title,
-  body,
-  to,
-  action,
-}: {
-  title: string;
-  body: string;
-  to: string;
-  action: string;
-}) {
+function QuickLink({ to, label, hint }: { to: string; label: string; hint: string }) {
   return (
-    <Card className="transition-transform hover:-translate-y-0.5">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{body}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button nativeButton={false} render={<Link to={to} />}>
-          {action}
-        </Button>
-      </CardContent>
-    </Card>
+    <Link
+      to={to}
+      className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="font-medium">{label}</span>
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </Link>
   );
 }

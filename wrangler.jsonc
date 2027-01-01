@@ -13,14 +13,17 @@
     {
       "binding": "DB",
       "database_name": "first-inning-db",
-      "database_id": "00000000-0000-4000-8000-000000000001",
+      "database_id": "683e82b1-bd2b-44b6-9351-1076de9b2977",
       "migrations_dir": "migrations"
     }
   ],
-  "kv_namespaces": [
+ "kv_namespaces": [
     {
-      "binding": "SESSIONS",
-      "id": "00000000-0000-4000-8000-000000000002"
+      "binding": "KV",
+      "id": "1639e9bdec9c466ea2e4f452f59adff8",
+      
+      // Optional: preview_id used when running `wrangler dev` for local dev
+     // "preview_id": "<ID_OF_PREVIEW_KV_NAMESPACE_FOR_LOCAL_DEVELOPMENT>"
     }
   ],
   "vars": {

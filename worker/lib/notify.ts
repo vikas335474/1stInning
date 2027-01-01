@@ -4,6 +4,7 @@ import { notifications, players, teamMembers, users } from "../db/schema";
 import type { Env } from "../env";
 import { newId } from "./crypto";
 import { sendEmail } from "./email";
+import { sendPushToUser } from "./push";
 import { nowIso } from "./time";
 
 type Notice = {
@@ -100,5 +101,11 @@ export async function notifyUser(
     emailSent: emailSent ? 1 : 0,
     createdAt: timestamp,
     updatedAt: timestamp,
+  });
+  await sendPushToUser(env, input.userId, {
+    title: input.title,
+    body: input.body,
+    url: input.href,
+    tag: input.kind,
   });
 }

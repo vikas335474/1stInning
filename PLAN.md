@@ -34,7 +34,7 @@ A snapshot of the jobs a volunteer coach expects, what 1stInning covers today, a
 
 Build in this order. Each step should be usable on a phone before the next one starts. Do not start club billing, live scoring, or native store apps until the weekly coach workflow is complete.
 
-1. **Push notifications.** A signed-in member can allow browser push. Announcements, schedule changes, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This is the largest gap families feel every week.
+1. **Push notifications.** Done. A signed-in member opts in to browser push per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This was the largest gap families felt every week. Turn it on for the live site by setting `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
 
 2. **Volunteer slots on an event.** The coach adds jobs such as snacks, driver, or scorebook. A parent claims one. The event page shows what is still open. This removes a separate group-chat thread.
 

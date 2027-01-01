@@ -15,7 +15,7 @@ Live sign-up was still failing with a 500 after earlier publishes. The latest pu
 | 1. Auth, team creation, roster | Done | Email/password, magic link, email confirmation, roles, team creation, roster, invite links, invite email when a provider accepts the send |
 | 2. Events and RSVP | Done | Practices, matches, tournaments, weekly series, location, Yes/No/Maybe, reminders, attendance |
 | 3. Insights | Done | Attendance rate, most and least match attendance, weekly summary |
-| 4. PWA and notifications | Done for in-app notices and email | Installable app, offline schedule viewing, in-app notices, email when sending succeeds. Push notifications are not built yet. |
+| 4. PWA and notifications | Done | Installable app, offline schedule viewing, in-app notices, email when sending succeeds, and opt-in Web Push for announcements, new and cancelled events, and RSVP reminders. |
 | 5. Polish and SEO pages | Done | Homepage, walkthrough, questions, feature pages, sport pages, per-page titles, canonical tags, sitemap, structured data, and prerendered public HTML on `the1stinning.com`. |
 | 6. Usage tracking and soft limits | Done | Usage counters, 3-team free cap, soft event tracking that does not block the free plan |
 
@@ -23,7 +23,7 @@ Also shipped from the nice-to-have list: roster CSV and attendance CSV.
 
 ## Next plan
 
-Player photos, roster contact details, the site admin page, and a sports-branded interface are built. Push notifications are still not built.
+Player photos, roster contact details, the site admin page, and a sports-branded interface are built. Push notifications are now built too.
 
 | Item | Status | Plan |
 | --- | --- | --- |
@@ -32,9 +32,9 @@ Player photos, roster contact details, the site admin page, and a sports-branded
 | Site admin | Done | The site owner can open `/admin` to see accounts, teams, and the activity log, pause team creation or a team, change the free team limit, and publish a promotion. |
 | SEO crawl files and public pages | Done for `the1stinning.com` | Public pages have their own titles, descriptions, canonical tags, and a share image. The sitemap lists the homepage, walkthrough, questions, feature pages, and sport pages. A blog is still not written. Google still needs Search Console and the sitemap submitted before ranking can be measured. |
 | Photo uploads | Player photos done | Player photos are stored with the roster and served only to signed-in team members. Team and event photo albums are not built. |
-| Push notifications | Planned | Add Web Push on top of the current in-app notices. A signed-in member can allow notifications. Announcements, schedule changes, and RSVP reminders send a push when a subscription exists. In-app notices and email stay as the fallback. On iPhone, the person has to add the app to the Home Screen before the browser will allow push. |
+| Push notifications | Done | Web Push runs on top of the current in-app notices. A signed-in member opts in per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. In-app notices and email stay as the fallback. On iPhone, the person has to add the app to the Home Screen before the browser will allow push. Needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`; push is hidden in the UI until they are set. |
 
-The next remaining product item is push notifications. The ordered roadmap and the marketing plan are in [PLAN.md](PLAN.md).
+With push notifications built, the next remaining product item is volunteer slots on an event (PLAN.md step 2). The ordered roadmap and the marketing plan are in [PLAN.md](PLAN.md).
 
 ## Not in this next plan
 
@@ -54,6 +54,6 @@ A Cloudflare deployment would use the Worker, D1, and KV already used in local d
 
 ## Checks
 
-`npm test` last passed on 1 January 2027: 4 files, 15 tests. New passwords must be at least 10 characters and include a letter and a number.
+`npm test` last passed on 1 January 2027: 5 files, 19 tests. The push suite checks subscription storage and a full aes128gcm encrypt/decrypt round-trip. New passwords must be at least 10 characters and include a letter and a number.
 
 Local hosted sign-up returned a confirmation step. The live private app still needs a signed-in check of **Create free team** on `/sign-up`.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { PushToggle } from "@/components/push-toggle";
 import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,6 +61,7 @@ export function NotificationsPage() {
   return (
     <div className="space-y-5">
       {error ? <ErrorState message={error} /> : null}
+      <PushToggle />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-semibold">Notices</h1>

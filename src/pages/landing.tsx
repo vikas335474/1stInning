@@ -59,9 +59,9 @@ export function LandingPage() {
               variant="outline"
               nativeButton={false}
               className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              render={<Link to="/sign-in" />}
+              render={<Link to="/walkthrough" />}
             >
-              Sign in
+              See how it works
             </Button>
           </div>
         </div>
@@ -76,6 +76,20 @@ export function LandingPage() {
             </CardHeader>
           </Card>
         ))}
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-heading text-xl font-semibold">New to the app?</h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              The walkthrough shows each screen in order, from the first account to the weekly attendance summary.
+            </p>
+          </div>
+          <Link className="text-sm font-medium underline" to="/walkthrough">
+            Open the walkthrough
+          </Link>
+        </div>
       </section>
 
       <section className="space-y-4">

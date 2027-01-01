@@ -1,4 +1,4 @@
-const CACHE = "first-inning-v2";
+const CACHE = "first-inning-v3";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/favicon.svg", "/brand/mark.webp"];
 
 self.addEventListener("install", (event) => {

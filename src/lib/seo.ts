@@ -1,5 +1,8 @@
 import { useEffect } from "react";
 import { alternatives, homeMeta, sports } from "../../shared/marketing";
+import { faqs } from "../../shared/faq";
+import { DEFAULT_SITE_ORIGIN } from "../../shared/site";
+import { walkthroughMeta, walkthroughSteps } from "../../shared/walkthrough";
 
 export type PageMeta = {
   title: string;
@@ -30,9 +33,32 @@ function upsertCanonical(href: string) {
   element.setAttribute("href", href);
 }
 
+function upsertJsonLd(id: string, data: unknown) {
+  let element = document.getElementById(id);
+  if (!element) {
+    element = document.createElement("script");
+    element.id = id;
+    element.setAttribute("type", "application/ld+json");
+    document.head.append(element);
+  }
+  element.textContent = JSON.stringify(data);
+}
+
 export function metaForPath(pathname: string): PageMeta {
   if (pathname === "/") {
     return { ...homeMeta, path: "/", index: true };
+  }
+  if (pathname === "/walkthrough") {
+    return { title: walkthroughMeta.title, description: walkthroughMeta.description, path: pathname, index: true };
+  }
+  if (pathname === "/faq") {
+    return {
+      title: "Questions about free team management | 1stInning",
+      description:
+        "Answers for coaches and families: the free plan, RSVP, roster contacts, and the first week with a team.",
+      path: pathname,
+      index: true,
+    };
   }
   const alternative = pathname.match(/^\/alternatives\/([^/]+)$/)?.[1];
   if (alternative && alternatives[alternative]) {
@@ -71,9 +97,83 @@ export function metaForPath(pathname: string): PageMeta {
   };
 }
 
+function schemaFor(meta: PageMeta, origin: string) {
+  const url = `${origin}${meta.path === "/" ? "/" : meta.path}`;
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "Organization",
+      name: "1stInning",
+      url: origin,
+      logo: `${origin}/icon-512.png`,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "1stInning",
+      applicationCategory: "SportsApplication",
+      operatingSystem: "Web",
+      url: origin,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      description: homeMeta.description,
+      featureList: [
+        "Unlimited roster",
+        "Schedule and RSVP",
+        "Attendance",
+        "Team notices",
+        "Calendar export",
+      ],
+    },
+    {
+      "@type": "WebPage",
+      name: meta.title,
+      description: meta.description,
+      url,
+    },
+  ];
+
+  if (meta.path !== "/") {
+    graph.push({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "1stInning", item: `${origin}/` },
+        { "@type": "ListItem", position: 2, name: meta.title.replace(" | 1stInning", ""), item: url },
+      ],
+    });
+  }
+
+  if (meta.path === "/faq") {
+    graph.push({
+      "@type": "FAQPage",
+      mainEntity: faqs.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    });
+  }
+
+  if (meta.path === "/walkthrough") {
+    graph.push({
+      "@type": "HowTo",
+      name: walkthroughMeta.heading,
+      description: walkthroughMeta.description,
+      step: walkthroughSteps.map((step, index) => ({
+        "@type": "HowToStep",
+        position: index + 1,
+        name: step.title,
+        text: `${step.doThis} ${step.next}`,
+        url: `${origin}/walkthrough#${step.id}`,
+      })),
+    });
+  }
+
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
 export function usePageMeta(meta: PageMeta) {
   useEffect(() => {
-    const canonical = `${window.location.origin}${meta.path === "/" ? "/" : meta.path}`;
+    const origin = window.location.origin || DEFAULT_SITE_ORIGIN;
+    const canonical = `${origin}${meta.path === "/" ? "/" : meta.path}`;
+    const image = `${origin}/brand/hero.webp`;
     document.title = meta.title;
     upsertMeta('meta[name="description"]', { name: "description" }, meta.description);
     upsertMeta('meta[name="robots"]', { name: "robots" }, meta.index ? "index, follow" : "noindex, nofollow");
@@ -82,8 +182,12 @@ export function usePageMeta(meta: PageMeta) {
     upsertMeta('meta[property="og:description"]', { property: "og:description" }, meta.description);
     upsertMeta('meta[property="og:url"]', { property: "og:url" }, canonical);
     upsertMeta('meta[property="og:type"]', { property: "og:type" }, "website");
-    upsertMeta('meta[name="twitter:card"]', { name: "twitter:card" }, "summary");
+    upsertMeta('meta[property="og:image"]', { property: "og:image" }, image);
+    upsertMeta('meta[property="og:image:alt"]', { property: "og:image:alt" }, "A coach talking with young players on a grass pitch");
+    upsertMeta('meta[name="twitter:card"]', { name: "twitter:card" }, "summary_large_image");
     upsertMeta('meta[name="twitter:title"]', { name: "twitter:title" }, meta.title);
     upsertMeta('meta[name="twitter:description"]', { name: "twitter:description" }, meta.description);
-  }, [meta.description, meta.index, meta.path, meta.title]);
+    upsertMeta('meta[name="twitter:image"]', { name: "twitter:image" }, image);
+    upsertJsonLd("page-schema", meta.index ? schemaFor(meta, origin) : { "@context": "https://schema.org", "@type": "WebPage", name: meta.title });
+  }, [meta]);
 }

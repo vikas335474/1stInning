@@ -28,9 +28,14 @@ function MarketingPage({
         <p className="text-sm font-medium text-muted-foreground">Free for volunteer coaches</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">{copy.heading}</h1>
         <p className="max-w-2xl text-base text-muted-foreground">{copy.lead}</p>
-        <Button nativeButton={false} render={<Link to={user ? "/teams/new" : "/sign-up"} />}>
-          Create free team
-        </Button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button nativeButton={false} render={<Link to={user ? "/teams/new" : "/sign-up"} />}>
+            Create free team
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<Link to="/walkthrough" />}>
+            See how it works
+          </Button>
+        </div>
       </section>
       {showComparison ? (
         <section className="overflow-x-auto rounded-xl border">

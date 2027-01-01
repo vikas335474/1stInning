@@ -18,6 +18,7 @@ Allow: /
 Disallow: /api/
 Disallow: /teams
 Disallow: /notifications
+Disallow: /admin
 Disallow: /sign-in
 Disallow: /sign-up
 Disallow: /magic
@@ -29,7 +30,10 @@ Sitemap: ${origin}/sitemap.xml
 `;
 
 const urls = publicPaths()
-  .map((pagePath) => `  <url><loc>${origin}${pagePath === "/" ? "/" : pagePath}</loc></url>`)
+  .map((pagePath) => {
+    const priority = pagePath === "/" ? "1.0" : pagePath === "/walkthrough" || pagePath === "/faq" ? "0.8" : "0.7";
+    return `  <url><loc>${origin}${pagePath === "/" ? "/" : pagePath}</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>${priority}</priority></url>`;
+  })
   .join("\n");
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

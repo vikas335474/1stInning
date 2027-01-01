@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router-dom";
+import { CoachGuide } from "@/components/coach-guide";
 import { ErrorState, LoadingState } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -112,6 +113,7 @@ export function TeamLayout() {
 
 export function TeamHomePage() {
   const { teamId } = useParams();
+  const { canManage } = useOutletContext<{ team: Team; canManage: boolean }>();
   const [team, setTeam] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -126,7 +128,9 @@ export function TeamHomePage() {
   if (!team) return <LoadingState label="Loading team home…" />;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="space-y-4">
+      {canManage ? <CoachGuide teamId={team.id} /> : null}
+      <div className="grid gap-4 sm:grid-cols-2">
       <HomeTile
         title="Roster"
         body="Players, photos, parents, and invite links."
@@ -151,6 +155,7 @@ export function TeamHomePage() {
         to={`/teams/${team.id}/insights`}
         action="Open insights"
       />
+      </div>
     </div>
   );
 }

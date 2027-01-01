@@ -86,10 +86,10 @@ export function AppShell() {
     <div className="min-h-svh bg-background">
       <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <BrandLockup to={user ? "/teams" : "/"} />
-          <div className="flex items-center gap-2">
+          <BrandLockup to={user ? "/teams" : "/"} className="min-w-0" />
+          <div className="flex shrink-0 items-center gap-2">
             {installEvent ? (
-              <Button variant="outline" size="sm" onClick={() => void installApp()}>
+              <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => void installApp()}>
                 Install
               </Button>
             ) : null}
@@ -133,6 +133,9 @@ export function AppShell() {
               </>
             ) : (
               <>
+                <Link to="/walkthrough" className="hidden text-sm text-muted-foreground hover:text-foreground sm:inline">
+                  How it works
+                </Link>
                 <Button variant="ghost" size="sm" nativeButton={false} render={<Link to="/sign-in" />}>
                   Sign in
                 </Button>

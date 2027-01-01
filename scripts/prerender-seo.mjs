@@ -2,8 +2,10 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { faqs } from "../shared/faq.ts";
 import { alternatives, comparisonRows, homeMeta, sports } from "../shared/marketing.ts";
 import { DEFAULT_SITE_ORIGIN } from "../shared/site.ts";
+import { walkthroughMeta, walkthroughSteps } from "../shared/walkthrough.ts";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const origin = (process.env.PUBLIC_SITE_ORIGIN || DEFAULT_SITE_ORIGIN).replace(/\/$/, "");
@@ -23,28 +25,38 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-function pageHtml(shell, pagePath, title, description, heading, lead, extra = "") {
+function jsonLd(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
+function pageHtml(shell, pagePath, title, description, heading, lead, extra = "", schema = null) {
   const canonical = `${origin}${pagePath === "/" ? "/" : pagePath}`;
+  const image = `${origin}/brand/hero.webp`;
   const body = `<main>
+    <nav aria-label="Breadcrumb"><a href="/">1stInning</a>${pagePath === "/" ? "" : ` / <span>${escapeHtml(heading)}</span>`}</nav>
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(lead)}</p>
     ${extra}
+    <p><a href="/walkthrough">How 1stInning works</a></p>
+    <p><a href="/faq">Questions</a></p>
     <p><a href="/sign-up">Create free team</a></p>
   </main>`;
-  const json = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: title,
-    description,
-    url: canonical,
-  });
+  const json = jsonLd(
+    schema ?? {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      description,
+      url: canonical,
+    },
+  );
   if (!shell.includes('<div id="root"></div>')) {
     throw new Error("Prerender needs a fresh client build. Run vite build first.");
   }
   return shell
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
     .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/>/s,
       `<meta name="description" content="${escapeHtml(description)}" />`,
     )
     .replace(
@@ -55,9 +67,12 @@ function pageHtml(shell, pagePath, title, description, heading, lead, extra = ""
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${canonical}" />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="${image}" />
+    <meta property="og:image:alt" content="A coach talking with young players on a grass pitch" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
+    <meta name="twitter:image" content="${image}" />
     <script type="application/ld+json">${json}</script>
   </head>`,
     )
@@ -74,6 +89,34 @@ async function writePage(dist, pagePath, html) {
   await writeFile(path.join(dir, "index.html"), html);
 }
 
+const homeSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      name: "1stInning",
+      url: origin,
+      logo: `${origin}/icon-512.png`,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "1stInning",
+      applicationCategory: "SportsApplication",
+      operatingSystem: "Web",
+      url: origin,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      description: homeMeta.description,
+      featureList: ["Unlimited roster", "Schedule and RSVP", "Attendance", "Team notices", "Calendar export"],
+    },
+    {
+      "@type": "WebPage",
+      name: homeMeta.title,
+      description: homeMeta.description,
+      url: `${origin}/`,
+    },
+  ],
+};
+
 const pages = [
   [
     "/",
@@ -81,7 +124,51 @@ const pages = [
     homeMeta.description,
     "Run the team without paying for RSVPs.",
     "1stInning is team management for coaches, managers, and parents. Unlimited roster, free RSVP, and no ads.",
-    "",
+    `<p>Free plan for volunteer coaches: roster, schedule, RSVP, attendance, and team notes.</p>`,
+    homeSchema,
+  ],
+  [
+    "/walkthrough",
+    walkthroughMeta.title,
+    walkthroughMeta.description,
+    walkthroughMeta.heading,
+    walkthroughMeta.lead,
+    `<ol>${walkthroughSteps
+      .map(
+        (step) =>
+          `<li id="${escapeHtml(step.id)}"><h2>${escapeHtml(step.title)}</h2><p>${escapeHtml(step.who)}</p><p>${escapeHtml(step.see)}</p><p>${escapeHtml(step.doThis)}</p><p>${escapeHtml(step.next)}</p></li>`,
+      )
+      .join("")}</ol>`,
+    {
+      "@context": "https://schema.org",
+      "@type": "HowTo",
+      name: walkthroughMeta.heading,
+      description: walkthroughMeta.description,
+      step: walkthroughSteps.map((step, index) => ({
+        "@type": "HowToStep",
+        position: index + 1,
+        name: step.title,
+        text: `${step.doThis} ${step.next}`,
+        url: `${origin}/walkthrough#${step.id}`,
+      })),
+    },
+  ],
+  [
+    "/faq",
+    "Questions about free team management | 1stInning",
+    "Answers for coaches and families: the free plan, RSVP, roster contacts, and the first week with a team.",
+    "Answers for coaches and families",
+    "Short answers about the free plan, RSVP, roster contacts, and the first week with a team.",
+    faqs.map((item) => `<section><h2>${escapeHtml(item.question)}</h2><p>${escapeHtml(item.answer)}</p></section>`).join(""),
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: { "@type": "Answer", text: item.answer },
+      })),
+    },
   ],
 ];
 
@@ -108,8 +195,8 @@ const shellSource = existsSync(clientShell) ? clientShell : path.join(outputDirs
 const shell = await readFile(shellSource, "utf8");
 
 for (const dist of outputDirs) {
-  for (const [pagePath, title, description, heading, lead, extra] of pages) {
-    await writePage(dist, pagePath, pageHtml(shell, pagePath, title, description, heading, lead, extra));
+  for (const [pagePath, title, description, heading, lead, extra, schema] of pages) {
+    await writePage(dist, pagePath, pageHtml(shell, pagePath, title, description, heading, lead, extra, schema));
   }
 }
 

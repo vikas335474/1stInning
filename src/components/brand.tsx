@@ -15,9 +15,9 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function BrandLockup({ to, className }: { to: string; className?: string }) {
   return (
-    <Link to={to} className={cn("flex items-center gap-2", className)}>
-      <BrandMark />
-      <span className="font-heading text-lg font-semibold tracking-tight">1stInning</span>
+    <Link to={to} className={cn("flex min-w-0 items-center gap-2", className)}>
+      <BrandMark className="shrink-0" />
+      <span className="truncate font-heading text-lg font-semibold tracking-tight">1stInning</span>
     </Link>
   );
 }

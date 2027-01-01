@@ -209,14 +209,16 @@ export const sportLinks = [
 ] as const;
 
 export const homeMeta = {
-  title: "1stInning — free team management for coaches",
+  title: "Free sports team app for coaches | 1stInning",
   description:
-    "Mobile-first team management for volunteer coaches. Unlimited roster, free RSVP, no ads.",
+    "Free team management for volunteer coaches. Unlimited roster, schedule, RSVP, and attendance. No ads.",
 };
 
 export function publicPaths(): string[] {
   return [
     "/",
+    "/walkthrough",
+    "/faq",
     ...Object.keys(alternatives).map((slug) => `/alternatives/${slug}`),
     ...Object.keys(sports).map((slug) => `/sports/${slug}`),
   ];

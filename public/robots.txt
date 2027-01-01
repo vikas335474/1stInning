@@ -3,6 +3,7 @@ Allow: /
 Disallow: /api/
 Disallow: /teams
 Disallow: /notifications
+Disallow: /admin
 Disallow: /sign-in
 Disallow: /sign-up
 Disallow: /magic

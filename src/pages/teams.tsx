@@ -4,10 +4,11 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CoachGuide } from "@/components/coach-guide";
 import { PromotionBanner } from "@/components/promotion-banner";
 import { api, ApiError, type Team } from "@/lib/api";
 import { sportArt, sportArtAlt } from "@/lib/sport-art";
-import { roleLabel, type TeamRole } from "../../shared/roles";
+import { canManageRoster, roleLabel, type TeamRole } from "../../shared/roles";
 
 export function TeamsPage() {
   const [teams, setTeams] = useState<Team[] | null>(null);
@@ -39,10 +40,13 @@ export function TeamsPage() {
   }
 
   const atLimit = (usage?.ownedTeams ?? 0) >= (usage?.freeTeamLimit ?? 3);
+  const managedTeam = teams.find((team) => canManageRoster(team.role as TeamRole));
+  const showGuide = teams.length === 0 || Boolean(managedTeam);
 
   return (
     <div className="space-y-5">
       <PromotionBanner />
+      {showGuide ? <CoachGuide teamId={managedTeam?.id} /> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-semibold">Your teams</h1>

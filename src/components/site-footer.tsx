@@ -11,6 +11,12 @@ export function SiteFooter() {
       </div>
       <p className="mt-2">Free RSVP and unlimited roster for volunteer coaches. No ads.</p>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+        <Link className="underline" to="/walkthrough">
+          Walkthrough
+        </Link>
+        <Link className="underline" to="/faq">
+          Questions
+        </Link>
         <Link className="underline" to="/alternatives/teamsnap">
           TeamSnap alternative
         </Link>

@@ -4,7 +4,7 @@ Mobile-first team management for volunteer coaches, managers, and parents. The p
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 
-Current phase status, the next plan for photo uploads and push notifications, and the live-app notes are in [STATUS.md](STATUS.md). The Cloudflare and `the1stinning.com` move is in [CLOUDFLARE.md](CLOUDFLARE.md).
+Current phase status and the live-app notes are in [STATUS.md](STATUS.md). The competitor gaps, the build order, and the marketing plan are in [PLAN.md](PLAN.md). The Cloudflare and `the1stinning.com` move is in [CLOUDFLARE.md](CLOUDFLARE.md). Public visitors can follow the walkthrough at `/walkthrough` and the questions at `/faq`.
 
 ## Stack
 

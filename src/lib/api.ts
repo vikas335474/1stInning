@@ -61,6 +61,25 @@ export type Team = {
   };
 };
 
+export type TeamHome = {
+  team: Team;
+  canManage: boolean;
+  generatedAt: string;
+  summary: { rosterSize: number; upcomingCount: number; hasPlayers: boolean; hasEvents: boolean };
+  nextSession: {
+    id: string;
+    title: string | null;
+    typeLabel: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    location: string | null;
+    rosterSize: number;
+    playersYes: number;
+    playersNoReply: number;
+  } | null;
+  reviewNeeded: { id: string; title: string | null; startsAt: string | null; typeLabel: string }[];
+};
+
 export type Player = {
   id: string;
   teamId: string;

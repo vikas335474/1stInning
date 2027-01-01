@@ -19,7 +19,7 @@
   ],
  "kv_namespaces": [
     {
-      "binding": "KV",
+      "binding": "SESSIONS",
       "id": "1639e9bdec9c466ea2e4f452f59adff8",
       
       // Optional: preview_id used when running `wrangler dev` for local dev

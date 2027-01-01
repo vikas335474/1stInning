@@ -11,7 +11,7 @@ Use `the1stinning.com`. Keep the domain registered at Hostinger if you want. Clo
 - The Resend account that will send confirmation, invite, and notice email
 - Node.js and this repository
 
-The Worker config still has placeholder D1 and KV ids. Replace those with the ids Cloudflare prints. Do not deploy with the placeholder ids.
+`wrangler.jsonc` already has the production D1 and KV ids, and `APP_ORIGIN` is `https://the1stinning.com`. Keep those bindings named `DB` and `SESSIONS`.
 
 `npm run build` in this repo also prepares the current published host and runs Postgres migrations. For Cloudflare, build the Worker, then write the public SEO pages and sitemap for `the1stinning.com` before deploy:
 
@@ -40,23 +40,11 @@ The prerender step writes the public pages into `dist/client`, which is the fold
 npx wrangler login
 ```
 
-6. Create the production database and session store:
+6. The production D1 database and KV namespace are already created. `wrangler.jsonc` already contains their ids. Create them again only if those ids are removed.
 
-```bash
-npx wrangler d1 create first-inning-db
-npx wrangler kv namespace create SESSIONS
-```
+7. Keep the binding names `DB` and `SESSIONS` in `wrangler.jsonc`.
 
-7. Put the printed `database_id` and KV `id` into `wrangler.jsonc`, replacing the placeholder ids. Keep the binding names `DB` and `SESSIONS`.
-
-8. Set the public origin. In `wrangler.jsonc`, add:
-
-```json
-"vars": {
-  "ENVIRONMENT": "production",
-  "APP_ORIGIN": "https://the1stinning.com"
-}
-```
+8. `APP_ORIGIN` is already set to `https://the1stinning.com` in `wrangler.jsonc`.
 
 9. Build, then deploy the Worker and its static files:
 

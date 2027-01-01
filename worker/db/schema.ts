@@ -81,6 +81,7 @@ export const teams = sqliteTable(
       .references(() => users.id),
     plan: text("plan").notNull().default("free"),
     suspendedAt: text("suspended_at"),
+    archivedAt: text("archived_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

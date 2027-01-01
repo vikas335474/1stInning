@@ -10,4 +10,4 @@ Disallow: /magic-link
 Disallow: /verify
 Disallow: /invite
 
-Sitemap: https://1stinning.apps.grok.bot/sitemap.xml
+Sitemap: https://the1stinning.com/sitemap.xml

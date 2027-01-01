@@ -29,6 +29,7 @@ import {
   downloadFile,
   type Member,
   type Player,
+  type RosterImportField,
   type RosterImportPreview,
   type RosterImportResult,
   type Team,
@@ -38,6 +39,19 @@ import { roleLabel, type TeamRole } from "../../shared/roles";
 import { playerLabels } from "../../shared/players";
 
 type TeamContext = { team: Team; canManage: boolean };
+
+const IMPORT_FIELD_OPTIONS: { value: RosterImportField; label: string }[] = [
+  { value: "name", label: "Player name" },
+  { value: "jerseyNumber", label: "Jersey number" },
+  { value: "position", label: "Position" },
+  { value: "email", label: "Player email" },
+  { value: "phone", label: "Player phone" },
+  { value: "address", label: "Address" },
+  { value: "guardianName", label: "Guardian name" },
+  { value: "guardianEmail", label: "Guardian email" },
+  { value: "guardianPhone", label: "Guardian phone" },
+  { value: "notes", label: "Notes" },
+];
 
 const emptyForm = {
   name: "",
@@ -78,6 +92,7 @@ export function RosterPage() {
   const [importResult, setImportResult] = useState<RosterImportResult["imported"] | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
+  const [importMapping, setImportMapping] = useState<(RosterImportField | null)[] | null>(null);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
 
   async function load() {
@@ -232,6 +247,7 @@ export function RosterPage() {
     setImportPreview(null);
     setImportResult(null);
     setImportError(null);
+    setImportMapping(null);
     setSkipDuplicates(true);
     setImportOpen(true);
   }
@@ -249,7 +265,7 @@ export function RosterPage() {
     }
   }
 
-  async function runImportPreview() {
+  async function runImportPreview(mapping?: (RosterImportField | null)[] | null) {
     if (!teamId || !importText.trim()) return;
     setImportBusy(true);
     setImportError(null);
@@ -257,15 +273,25 @@ export function RosterPage() {
     try {
       const data = await api<RosterImportPreview>(`/api/teams/${teamId}/players/import`, {
         method: "POST",
-        body: JSON.stringify({ csv: importText, preview: true, skipDuplicates }),
+        body: JSON.stringify({ csv: importText, preview: true, skipDuplicates, mapping: mapping ?? undefined }),
       });
       setImportPreview(data.preview);
+      setImportMapping(data.preview.mapping);
     } catch (err) {
       setImportError(err instanceof ApiError ? err.message : "Could not read that CSV.");
       setImportPreview(null);
     } finally {
       setImportBusy(false);
     }
+  }
+
+  // Re-map one column and re-check the preview so the coach sees the effect.
+  function changeColumnMapping(columnIndex: number, field: RosterImportField | null) {
+    const base = importMapping ?? importPreview?.mapping ?? [];
+    const next = base.slice();
+    next[columnIndex] = field;
+    setImportMapping(next);
+    void runImportPreview(next);
   }
 
   async function runImport() {
@@ -275,7 +301,7 @@ export function RosterPage() {
     try {
       const data = await api<RosterImportResult>(`/api/teams/${teamId}/players/import`, {
         method: "POST",
-        body: JSON.stringify({ csv: importText, skipDuplicates }),
+        body: JSON.stringify({ csv: importText, skipDuplicates, mapping: importMapping ?? undefined }),
       });
       setImportResult(data.imported);
       setImportPreview(null);
@@ -624,6 +650,38 @@ export function RosterPage() {
               />
               Skip players already on the roster (same name and jersey)
             </label>
+            {importPreview && importPreview.headers.length > 0 ? (
+              <div className="space-y-2 rounded-md border p-3">
+                <p className="text-sm font-medium">Match your columns</p>
+                <p className="text-xs text-muted-foreground">
+                  We matched the columns we recognized. Set any that say “Don’t import” to the right field.
+                </p>
+                <div className="space-y-1.5">
+                  {importPreview.headers.map((heading, index) => (
+                    <div key={index} className="flex items-center gap-2 text-sm">
+                      <span className="w-2/5 truncate" title={heading || `Column ${index + 1}`}>
+                        {heading || `Column ${index + 1}`}
+                      </span>
+                      <select
+                        className="flex-1 rounded-md border bg-background px-2 py-1 text-sm"
+                        value={importPreview.mapping[index] ?? ""}
+                        disabled={importBusy}
+                        onChange={(e) =>
+                          changeColumnMapping(index, e.target.value ? (e.target.value as RosterImportField) : null)
+                        }
+                      >
+                        <option value="">Don’t import</option>
+                        {IMPORT_FIELD_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {importError ? <ErrorState message={importError} /> : null}
             {importPreview ? (
               <Alert>

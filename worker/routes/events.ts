@@ -6,9 +6,11 @@ import {
   isAttendanceStatus,
   isEventType,
   isRsvpStatus,
+  MAX_SERIES_OCCURRENCES,
   playerRespondentKey,
   selfRespondentKey,
 } from "../../shared/events";
+import { inferEventType, isWeeklySeries, parseIcs, type IcsEvent } from "../lib/ics-import";
 import { sportLabels } from "../../shared/sports";
 import { playerLabels } from "../../shared/players";
 import {
@@ -290,6 +292,227 @@ eventRoutes.post("/:teamId/events", async (c) => {
     },
     201,
   );
+});
+
+const DEFAULT_EVENT_MINUTES = 90;
+const MAX_IMPORT_EVENTS = 500;
+
+function validTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type PlannedItem = {
+  kind: "series" | "single";
+  type: string;
+  title: string;
+  location: string | null;
+  notes: string | null;
+  startsAt: string;
+  duration: number;
+  starts: string[]; // one entry for a single, many for a series
+  untilAt: string | null;
+  recurrenceDropped: boolean;
+  floating: boolean;
+};
+
+// Turn parsed ICS events into a plan of weekly series and one-off events that
+// fits 1stInning's schedule model.
+function planScheduleImport(icsEvents: IcsEvent[], defaultType: string | null): {
+  items: PlannedItem[];
+  totalEvents: number;
+  floatingCount: number;
+  droppedRecurrence: number;
+} {
+  const items: PlannedItem[] = [];
+  let totalEvents = 0;
+  let floatingCount = 0;
+  let droppedRecurrence = 0;
+  for (const ev of icsEvents) {
+    if (!ev.start) continue;
+    const startMs = Date.parse(ev.start);
+    if (Number.isNaN(startMs)) continue;
+    const endMs = ev.end ? Date.parse(ev.end) : NaN;
+    const duration =
+      !Number.isNaN(endMs) && endMs > startMs ? endMs - startMs : DEFAULT_EVENT_MINUTES * 60 * 1000;
+    const type = defaultType ?? inferEventType(ev.summary);
+    const title = (ev.summary ?? eventTypeTitleFallback(type)).slice(0, 80);
+    const location = ev.location ? ev.location.slice(0, 120) : null;
+    const notes = ev.description ? ev.description.slice(0, 500) : null;
+    if (ev.floatingTime) floatingCount += 1;
+
+    if (isWeeklySeries(ev.recurrence)) {
+      const starts = weeklyOccurrenceStarts(ev.start, ev.recurrence!.until, ev.recurrence!.count);
+      if (starts.length > 1) {
+        items.push({
+          kind: "series",
+          type,
+          title,
+          location,
+          notes,
+          startsAt: ev.start,
+          duration,
+          starts,
+          untilAt: ev.recurrence!.until,
+          recurrenceDropped: false,
+          floating: ev.floatingTime,
+        });
+        totalEvents += starts.length;
+        continue;
+      }
+    }
+    const recurrenceDropped = ev.recurrence != null;
+    if (recurrenceDropped) droppedRecurrence += 1;
+    items.push({
+      kind: "single",
+      type,
+      title,
+      location,
+      notes,
+      startsAt: ev.start,
+      duration,
+      starts: [ev.start],
+      untilAt: null,
+      recurrenceDropped,
+      floating: ev.floatingTime,
+    });
+    totalEvents += 1;
+  }
+  return { items, totalEvents, floatingCount, droppedRecurrence };
+}
+
+function eventTypeTitleFallback(type: string): string {
+  if (type === "match") return "Match";
+  if (type === "tournament") return "Tournament";
+  return "Practice";
+}
+
+eventRoutes.post("/:teamId/events/import", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can add to the schedule." }, 403);
+  }
+  const body = await readJson(c.req.raw);
+  const ics = typeof body.ics === "string" ? body.ics : "";
+  if (!ics.trim()) {
+    return c.json({ error: "Choose a calendar (.ics) file or paste its contents to import." }, 400);
+  }
+  if (ics.length > 2_000_000) {
+    return c.json({ error: "That calendar file is too large. Import up to about 2 MB at a time." }, 400);
+  }
+  const requestedTz = typeof body.timeZone === "string" ? body.timeZone.trim() : "";
+  const fallbackTz = requestedTz && validTimeZone(requestedTz) ? requestedTz : "UTC";
+  const defaultType =
+    typeof body.defaultType === "string" && isEventType(body.defaultType) ? body.defaultType : null;
+  const preview = body.preview === true;
+
+  const parsed = parseIcs(ics, fallbackTz);
+  if (parsed.events.length === 0) {
+    return c.json({ error: "No events were found in that calendar file." }, 400);
+  }
+  const plan = planScheduleImport(parsed.events, defaultType);
+  if (plan.items.length === 0) {
+    return c.json({ error: "No events in that file had a readable start time." }, 400);
+  }
+
+  const seriesCount = plan.items.filter((item) => item.kind === "series").length;
+  const singleCount = plan.items.filter((item) => item.kind === "single").length;
+  const summary = {
+    sources: parsed.events.length,
+    series: seriesCount,
+    singles: singleCount,
+    totalEvents: plan.totalEvents,
+    floating: plan.floatingCount,
+    droppedRecurrence: plan.droppedRecurrence,
+    skipped: parsed.skipped,
+    fallbackTimeZone: fallbackTz,
+    calendarName: parsed.calendarName,
+  };
+
+  if (preview) {
+    return c.json({
+      preview: {
+        ...summary,
+        tooMany: plan.totalEvents > MAX_IMPORT_EVENTS,
+        sample: plan.items.slice(0, 12).map((item) => ({
+          kind: item.kind,
+          type: item.type,
+          title: item.title,
+          startsAt: item.startsAt,
+          endsAt: new Date(Date.parse(item.startsAt) + item.duration).toISOString(),
+          occurrences: item.starts.length,
+          location: item.location,
+          recurrenceDropped: item.recurrenceDropped,
+          floating: item.floating,
+        })),
+      },
+    });
+  }
+
+  if (plan.totalEvents > MAX_IMPORT_EVENTS) {
+    return c.json(
+      {
+        error: `That file would create ${plan.totalEvents} events. Import up to ${MAX_IMPORT_EVENTS} at a time — trim the calendar or its date range.`,
+      },
+      400,
+    );
+  }
+
+  const timestamp = nowIso();
+  const db = drizzle(c.env.DB);
+  let seriesCreated = 0;
+  let eventsCreated = 0;
+  for (const item of plan.items) {
+    let seriesId: string | null = null;
+    if (item.kind === "series") {
+      seriesId = newId();
+      await db.insert(eventSeries).values({
+        id: seriesId,
+        teamId: access.team.id,
+        type: item.type,
+        title: item.title,
+        location: item.location,
+        notes: item.notes,
+        startsAt: item.startsAt,
+        endsAt: new Date(Date.parse(item.startsAt) + item.duration).toISOString(),
+        recurrence: "weekly",
+        untilAt: item.untilAt,
+        occurrenceCount: Math.min(item.starts.length, MAX_SERIES_OCCURRENCES),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      seriesCreated += 1;
+    }
+    for (let index = 0; index < item.starts.length; index += 1) {
+      const occurrenceStart = item.starts[index]!;
+      const occurrenceEnd = new Date(Date.parse(occurrenceStart) + item.duration).toISOString();
+      await db.insert(events).values({
+        id: newId(),
+        teamId: access.team.id,
+        seriesId,
+        type: item.type,
+        title: item.title,
+        startsAt: occurrenceStart,
+        endsAt: occurrenceEnd,
+        location: item.location,
+        notes: item.notes,
+        status: "scheduled",
+        occurrenceIndex: seriesId ? index : null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      eventsCreated += 1;
+    }
+  }
+  await incrementTeamMetric(c.env, access.team.id, "events_created", eventsCreated);
+  return c.json({ imported: { ...summary, seriesCreated, eventsCreated } });
 });
 
 type ReminderRecipient = { userId: string; email: string | null; playerId: string | null };

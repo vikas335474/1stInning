@@ -24,7 +24,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, type EventSummary, type Team } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  type EventSummary,
+  type ScheduleImportPreview,
+  type ScheduleImportResult,
+  type Team,
+} from "@/lib/api";
 import { defaultEndLocal, defaultStartLocal, formatWhen, fromLocalInput } from "@/lib/datetime";
 import { eventTypeLabel } from "../../shared/events";
 
@@ -68,6 +75,16 @@ export function SchedulePage() {
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [pending, setPending] = useState(false);
   const [softLimit, setSoftLimit] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importDefaultType, setImportDefaultType] = useState<string>("auto");
+  const [importPreview, setImportPreview] = useState<ScheduleImportPreview["preview"] | null>(null);
+  const [importResult, setImportResult] = useState<ScheduleImportResult["imported"] | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+
+  const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
   async function load() {
     if (!teamId) return;
@@ -130,6 +147,76 @@ export function SchedulePage() {
     }
   }
 
+  function openImport() {
+    setImportText("");
+    setImportFileName(null);
+    setImportDefaultType("auto");
+    setImportPreview(null);
+    setImportResult(null);
+    setImportError(null);
+    setImportOpen(true);
+  }
+
+  async function onImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImportFileName(file.name);
+    setImportResult(null);
+    setImportPreview(null);
+    try {
+      setImportText(await file.text());
+    } catch {
+      setImportError("Could not read that file. Paste the calendar text instead.");
+    }
+  }
+
+  function importBody(preview: boolean) {
+    return JSON.stringify({
+      ics: importText,
+      preview,
+      timeZone: browserTimeZone,
+      defaultType: importDefaultType === "auto" ? undefined : importDefaultType,
+    });
+  }
+
+  async function runImportPreview() {
+    if (!teamId || !importText.trim()) return;
+    setImportBusy(true);
+    setImportError(null);
+    setImportResult(null);
+    try {
+      const data = await api<ScheduleImportPreview>(`/api/teams/${teamId}/events/import`, {
+        method: "POST",
+        body: importBody(true),
+      });
+      setImportPreview(data.preview);
+    } catch (err) {
+      setImportError(err instanceof ApiError ? err.message : "Could not read that calendar file.");
+      setImportPreview(null);
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  async function runImport() {
+    if (!teamId || !importText.trim()) return;
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const data = await api<ScheduleImportResult>(`/api/teams/${teamId}/events/import`, {
+        method: "POST",
+        body: importBody(false),
+      });
+      setImportResult(data.imported);
+      setImportPreview(null);
+      await load();
+    } catch (err) {
+      setImportError(err instanceof ApiError ? err.message : "Could not import the schedule.");
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
   if (error && !events) {
     return <ErrorState message={error} onRetry={() => void load()} />;
   }
@@ -174,14 +261,19 @@ export function SchedulePage() {
             {includePast ? "Show upcoming" : "Show past"}
           </Button>
           {canManage ? (
-            <Button
-              onClick={() => {
-                setForm(emptyForm());
-                setDialogOpen(true);
-              }}
-            >
-              Add event
-            </Button>
+            <>
+              <Button variant="outline" onClick={openImport}>
+                Import calendar
+              </Button>
+              <Button
+                onClick={() => {
+                  setForm(emptyForm());
+                  setDialogOpen(true);
+                }}
+              >
+                Add event
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -358,6 +450,129 @@ export function SchedulePage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Import calendar</DialogTitle>
+            <DialogDescription>
+              Bring your schedule in from a calendar (.ics) file. Weekly repeats become a weekly series; other
+              events come in individually. Times are read from the file; times without a zone use {browserTimeZone}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="ics-file">Choose a calendar (.ics) file</Label>
+              <Input
+                id="ics-file"
+                type="file"
+                accept=".ics,text/calendar"
+                onChange={(event) => void onImportFile(event)}
+              />
+              {importFileName ? (
+                <p className="text-xs text-muted-foreground">Loaded {importFileName}.</p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ics-text">Or paste calendar text</Label>
+              <Textarea
+                id="ics-text"
+                value={importText}
+                onChange={(e) => {
+                  setImportText(e.target.value);
+                  setImportPreview(null);
+                  setImportResult(null);
+                }}
+                rows={5}
+                placeholder="BEGIN:VCALENDAR…"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Event type</Label>
+              <Select value={importDefaultType} onValueChange={(value) => setImportDefaultType(String(value ?? "auto"))}>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {(value) => {
+                      const v = String(value ?? "auto");
+                      if (v === "auto") return "Guess from each title";
+                      return eventTypeLabel(v, team.sport);
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Guess from each title</SelectItem>
+                  <SelectItem value="practice">{team.labels.practice}</SelectItem>
+                  <SelectItem value="match">{team.labels.match}</SelectItem>
+                  <SelectItem value="tournament">Tournament</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {importError ? <ErrorState message={importError} /> : null}
+            {importPreview ? (
+              <Alert>
+                <AlertTitle>{importPreview.tooMany ? "Too many events" : "Ready to import"}</AlertTitle>
+                <AlertDescription className="space-y-1">
+                  <p>
+                    {importPreview.totalEvents} event{importPreview.totalEvents === 1 ? "" : "s"} from{" "}
+                    {importPreview.series} weekly series and {importPreview.singles} one-off event
+                    {importPreview.singles === 1 ? "" : "s"}.
+                  </p>
+                  {importPreview.droppedRecurrence > 0 ? (
+                    <p className="text-xs">
+                      {importPreview.droppedRecurrence} repeat{importPreview.droppedRecurrence === 1 ? "" : "s"} weren’t
+                      weekly, so each came in as a single event.
+                    </p>
+                  ) : null}
+                  {importPreview.floating > 0 ? (
+                    <p className="text-xs">
+                      {importPreview.floating} event{importPreview.floating === 1 ? "" : "s"} had no time zone and were
+                      read as {importPreview.fallbackTimeZone}. Check the times below.
+                    </p>
+                  ) : null}
+                  <ul className="list-disc pl-5 text-xs">
+                    {importPreview.sample.slice(0, 6).map((row, index) => (
+                      <li key={index}>
+                        {row.title} · {formatWhen(row.startsAt)}
+                        {row.kind === "series" ? ` · weekly ×${row.occurrences}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {importResult ? (
+              <Alert>
+                <AlertTitle>Imported</AlertTitle>
+                <AlertDescription>
+                  Added {importResult.eventsCreated} event{importResult.eventsCreated === 1 ? "" : "s"}
+                  {importResult.seriesCreated > 0
+                    ? ` across ${importResult.seriesCreated} weekly series`
+                    : ""}
+                  .
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <DialogFooter className="mt-4">
+            {importResult ? (
+              <Button onClick={() => setImportOpen(false)}>Done</Button>
+            ) : importPreview && !importPreview.tooMany && importPreview.totalEvents > 0 ? (
+              <>
+                <Button variant="outline" onClick={() => setImportPreview(null)} disabled={importBusy}>
+                  Back
+                </Button>
+                <Button onClick={() => void runImport()} disabled={importBusy}>
+                  {importBusy ? "Importing…" : `Import ${importPreview.totalEvents} event${importPreview.totalEvents === 1 ? "" : "s"}`}
+                </Button>
+              </>
+            ) : (
+              <Button onClick={() => void runImportPreview()} disabled={importBusy || !importText.trim()}>
+                {importBusy ? "Checking…" : "Preview import"}
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

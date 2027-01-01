@@ -146,6 +146,34 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, "_");
 }
 
+// The player fields a CSV column can be mapped to. Used to validate a
+// caller-supplied column mapping and drive the mapping UI.
+const IMPORT_FIELD_LIST = [
+  "name",
+  "jerseyNumber",
+  "position",
+  "email",
+  "phone",
+  "address",
+  "guardianName",
+  "guardianEmail",
+  "guardianPhone",
+  "notes",
+] as const;
+const IMPORT_FIELD_SET = new Set<string>(IMPORT_FIELD_LIST);
+
+// Sanitize a caller-supplied mapping (one field name or null per column) so it
+// lines up with the header row and only names fields we recognize.
+function normalizeMapping(raw: unknown, columns: number): (string | null)[] | null {
+  if (!Array.isArray(raw)) return null;
+  const mapping: (string | null)[] = [];
+  for (let i = 0; i < columns; i += 1) {
+    const value = raw[i];
+    mapping.push(typeof value === "string" && IMPORT_FIELD_SET.has(value) ? value : null);
+  }
+  return mapping;
+}
+
 type ImportValidRow = {
   row: number;
   name: string;
@@ -171,20 +199,44 @@ function dedupeKey(name: string, jerseyNumber: string | null | undefined): strin
 function parseRoster(
   csv: string,
   existingKeys: Set<string>,
-): { valid: ImportValidRow[]; errors: ImportErrorRow[]; recognizedHeaders: string[]; total: number } | { error: string } {
+  override: (string | null)[] | null,
+):
+  | {
+      valid: ImportValidRow[];
+      errors: ImportErrorRow[];
+      recognizedHeaders: string[];
+      headers: string[];
+      mapping: (string | null)[];
+      total: number;
+    }
+  | { error: string } {
   const rows = parseCsvRows(csv);
   if (rows.length === 0) {
     return { error: "The file is empty." };
   }
+  const rawHeaders = rows[0]!.map((cell) => (cell ?? "").trim());
   const header = rows[0]!.map(normalizeHeader);
-  const mapped = header.map((cell) => IMPORT_FIELDS[cell] ?? null);
+  // When the caller supplies a mapping, it wins; otherwise auto-detect from
+  // the header names. A caller may not map two columns to the same field.
+  const auto = header.map((cell) => IMPORT_FIELDS[cell] ?? null);
+  const mapped = override ?? auto;
+  const usedFields = new Set<string>();
+  for (let i = 0; i < mapped.length; i += 1) {
+    const field = mapped[i];
+    if (!field) continue;
+    if (usedFields.has(field)) {
+      return { error: `Two columns are mapped to "${field}". Map each field to at most one column.` };
+    }
+    usedFields.add(field);
+  }
   if (!mapped.includes("name")) {
     return {
-      error:
-        "The first row must be a header with at least a \"name\" column. Other columns such as jersey_number, position, email, and phone are optional.",
+      error: override
+        ? "Map one column to the player's name to import."
+        : "The first row must be a header with at least a \"name\" column. Other columns such as jersey_number, position, email, and phone are optional.",
     };
   }
-  const recognizedHeaders = header.filter((_, index) => mapped[index]);
+  const recognizedHeaders = rawHeaders.filter((_, index) => mapped[index]);
   const valid: ImportValidRow[] = [];
   const errors: ImportErrorRow[] = [];
   const seen = new Set(existingKeys);
@@ -224,7 +276,7 @@ function parseRoster(
       },
     });
   }
-  return { valid, errors, recognizedHeaders, total: dataRows.length };
+  return { valid, errors, recognizedHeaders, headers: rawHeaders, mapping: mapped, total: dataRows.length };
 }
 
 rosterRoutes.post("/:teamId/players/import", async (c) => {
@@ -248,7 +300,9 @@ rosterRoutes.post("/:teamId/players/import", async (c) => {
   const db = drizzle(c.env.DB);
   const existing = await db.select().from(players).where(eq(players.teamId, access.team.id));
   const existingKeys = new Set(existing.map((row) => dedupeKey(row.name, row.jerseyNumber)));
-  const parsed = parseRoster(csv, existingKeys);
+  const headerColumns = parseCsvRows(csv)[0]?.length ?? 0;
+  const override = normalizeMapping(body.mapping, headerColumns);
+  const parsed = parseRoster(csv, existingKeys, override);
   if ("error" in parsed) {
     return c.json({ error: parsed.error }, 400);
   }
@@ -260,6 +314,8 @@ rosterRoutes.post("/:teamId/players/import", async (c) => {
     duplicates: duplicateCount,
     willAdd: toAdd.length,
     recognizedHeaders: parsed.recognizedHeaders,
+    headers: parsed.headers,
+    mapping: parsed.mapping,
     errors: parsed.errors,
   };
   if (preview) {

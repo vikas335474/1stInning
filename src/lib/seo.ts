@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { alternatives, homeMeta, sports } from "../../shared/marketing";
+import { features, guides, homeMeta, sports } from "../../shared/marketing";
+import { blogMeta, blogPostBySlug, blogPosts } from "../../shared/blog";
 import { legalBySlug } from "../../shared/legal";
 import { faqs } from "../../shared/faq";
 import { DEFAULT_SITE_ORIGIN } from "../../shared/site";
@@ -74,9 +75,38 @@ export function metaForPath(rawPathname: string): PageMeta {
     const doc = legalBySlug[legalSlug];
     return { title: doc.title, description: doc.description, path: pathname, index: true };
   }
-  const alternative = pathname.match(/^\/alternatives\/([^/]+)$/)?.[1];
-  if (alternative && alternatives[alternative]) {
-    const copy = alternatives[alternative];
+  if (pathname === "/blog") {
+    return { title: blogMeta.title, description: blogMeta.description, path: pathname, index: true };
+  }
+  const postSlug = pathname.match(/^\/blog\/([^/]+)$/)?.[1];
+  if (postSlug && blogPostBySlug(postSlug)) {
+    const post = blogPostBySlug(postSlug)!;
+    return { title: post.title, description: post.description, path: pathname, index: true };
+  }
+  if (pathname.startsWith("/blog/")) {
+    return {
+      title: "Post not found | 1stInning",
+      description: "That 1stInning blog post is not available.",
+      path: pathname,
+      index: false,
+    };
+  }
+  const guide = pathname.match(/^\/guides\/([^/]+)$/)?.[1];
+  if (guide && guides[guide]) {
+    const copy = guides[guide];
+    return { title: copy.title, description: copy.description, path: pathname, index: true };
+  }
+  if (pathname.startsWith("/guides/")) {
+    return {
+      title: "Guide not found | 1stInning",
+      description: "That 1stInning guide is not available.",
+      path: pathname,
+      index: false,
+    };
+  }
+  const feature = pathname.match(/^\/features\/([^/]+)$/)?.[1];
+  if (feature && features[feature]) {
+    const copy = features[feature];
     return { title: copy.title, description: copy.description, path: pathname, index: true };
   }
   const sport = pathname.match(/^\/sports\/([^/]+)$/)?.[1];
@@ -84,7 +114,11 @@ export function metaForPath(rawPathname: string): PageMeta {
     const copy = sports[sport];
     return { title: copy.title, description: copy.description, path: pathname, index: true };
   }
-  if (pathname.startsWith("/alternatives/") || pathname.startsWith("/sports/")) {
+  if (
+    pathname.startsWith("/features/") ||
+    pathname.startsWith("/sports/") ||
+    pathname.startsWith("/alternatives/")
+  ) {
     return {
       title: "Page not found | 1stInning",
       description: "That 1stInning page is not available.",
@@ -162,6 +196,45 @@ function schemaFor(meta: PageMeta, origin: string) {
         name: item.question,
         acceptedAnswer: { "@type": "Answer", text: item.answer },
       })),
+    });
+  }
+
+  if (meta.path === "/blog") {
+    graph.push({
+      "@type": "Blog",
+      name: blogMeta.heading,
+      description: blogMeta.description,
+      url,
+      blogPost: blogPosts.map((post) => ({
+        "@type": "BlogPosting",
+        headline: post.heading,
+        description: post.description,
+        datePublished: post.date,
+        dateModified: post.updated ?? post.date,
+        author: { "@type": "Organization", name: post.author },
+        url: `${origin}/blog/${post.slug}`,
+      })),
+    });
+  }
+
+  const postSlug = meta.path.match(/^\/blog\/([^/]+)$/)?.[1];
+  const post = postSlug ? blogPostBySlug(postSlug) : undefined;
+  if (post) {
+    graph.push({
+      "@type": "BlogPosting",
+      headline: post.heading,
+      description: post.description,
+      datePublished: post.date,
+      dateModified: post.updated ?? post.date,
+      author: { "@type": "Organization", name: post.author },
+      publisher: {
+        "@type": "Organization",
+        name: "1stInning",
+        logo: { "@type": "ImageObject", url: `${origin}/icon-512.png` },
+      },
+      image: `${origin}/brand/hero.webp`,
+      mainEntityOfPage: url,
+      url,
     });
   }
 

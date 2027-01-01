@@ -31,7 +31,12 @@ Sitemap: ${origin}/sitemap.xml
 
 const urls = publicPaths()
   .map((pagePath) => {
-    const priority = pagePath === "/" ? "1.0" : pagePath === "/walkthrough" || pagePath === "/faq" ? "0.8" : "0.7";
+    const priority =
+      pagePath === "/"
+        ? "1.0"
+        : pagePath === "/walkthrough" || pagePath === "/faq" || pagePath === "/blog"
+          ? "0.8"
+          : "0.7";
     return `  <url><loc>${origin}${pagePath === "/" ? "/" : pagePath}</loc><lastmod>2027-01-01</lastmod><changefreq>weekly</changefreq><priority>${priority}</priority></url>`;
   })
   .join("\n");

@@ -1,3 +1,5 @@
+import { blogPosts } from "./blog";
+
 export type MarketingCopy = {
   title: string;
   description: string;
@@ -6,15 +8,15 @@ export type MarketingCopy = {
   points: { title: string; body: string }[];
 };
 
-export const alternatives: Record<string, MarketingCopy> = {
-  teamsnap: {
-    title: "TeamSnap alternative for free RSVP | 1stInning",
-    description: "A free TeamSnap alternative for volunteer coaches. Unlimited roster, free RSVP, no ads.",
-    heading: "A TeamSnap alternative that keeps RSVP free",
-    lead: "Volunteer coaches often need a roster, a schedule, and a yes or no from families. 1stInning covers that without charging for availability.",
+export const features: Record<string, MarketingCopy> = {
+  "free-rsvp": {
+    title: "Free RSVP for volunteer coaches | 1stInning",
+    description: "Free, unlimited RSVP for sports teams. Unlimited roster, no caps, and no ads.",
+    heading: "Free RSVP that never moves to a paid plan",
+    lead: "Volunteer coaches need a roster, a schedule, and a yes or no from families. 1stInning covers that without charging for availability.",
     points: [
       {
-        title: "RSVP stays on the free plan",
+        title: "RSVP stays free",
         body: "Parents can answer Yes, No, or Maybe. Coaches see who has not replied and can send a reminder.",
       },
       {
@@ -27,10 +29,10 @@ export const alternatives: Record<string, MarketingCopy> = {
       },
     ],
   },
-  spond: {
-    title: "Spond alternative for volunteer coaches | 1stInning",
-    description: "A free Spond alternative for sports teams. Schedule, RSVP, attendance, and team messages.",
-    heading: "A Spond alternative built around the weekly schedule",
+  "weekly-schedule": {
+    title: "Weekly schedule and attendance for teams | 1stInning",
+    description: "A free sports team app built around the weekly schedule: RSVP, attendance, and team messages.",
+    heading: "Built around your weekly schedule",
     lead: "If the job is to get families to practice and matches, 1stInning keeps the workflow short: create the date, collect RSVPs, mark attendance.",
     points: [
       {
@@ -44,6 +46,51 @@ export const alternatives: Record<string, MarketingCopy> = {
       {
         title: "Calendar export",
         body: "Download the team schedule or share a subscribe link that a family can add to Google Calendar.",
+      },
+    ],
+  },
+};
+
+export const guides: Record<string, MarketingCopy> = {
+  "free-rsvp-for-coaches": {
+    title: "Free RSVP for coaches | 1stInning",
+    description:
+      "Collect Yes, No, and Maybe from families for free. See who has not replied and send one reminder, with no paid RSVP plan and no ads.",
+    heading: "Free RSVP for volunteer coaches",
+    lead: "Post an event and families answer Yes, No, or Maybe from a phone. You see the count and exactly who has not replied, without paying for availability or putting an ad between the schedule and the roster.",
+    points: [
+      {
+        title: "Yes, No, or Maybe",
+        body: "Every family gets the same three choices on the event. A linked guardian can answer for a player, so a parent replies for their child.",
+      },
+      {
+        title: "See who is missing",
+        body: "The event shows who has not answered yet, so you chase three names instead of re-reading a group chat.",
+      },
+      {
+        title: "One reminder, in the app",
+        body: "Send a single RSVP reminder to the people still open. It appears in the app and as a notice, not as another chat message.",
+      },
+    ],
+  },
+  "attendance-for-volunteer-coaches": {
+    title: "Attendance for volunteer coaches | 1stInning",
+    description:
+      "Free attendance tracking for youth and amateur teams. Mark Present, Absent, Late, or Excused after each session and read a weekly summary.",
+    heading: "Attendance tracking for volunteer coaches",
+    lead: "After each session, mark who was there in a few taps. You get a weekly summary and a season history for every player, with no spreadsheet to maintain and nothing to unlock on a paid tier.",
+    points: [
+      {
+        title: "Present, Absent, Late, Excused",
+        body: "Four states keep it light enough to do every week, and detailed enough to be useful when a parent or league asks.",
+      },
+      {
+        title: "Copy from RSVP",
+        body: "Already collected RSVPs for the event? Copy the Yes and No answers over and change only the few that differ.",
+      },
+      {
+        title: "Weekly summary and history",
+        body: "See the week at a glance on Insights, or open a single player to read their attendance across the season.",
       },
     ],
   },
@@ -193,6 +240,11 @@ export const sports: Record<string, MarketingCopy> = {
   },
 };
 
+export const guideLinks = [
+  ["free-rsvp-for-coaches", "Free RSVP for coaches"],
+  ["attendance-for-volunteer-coaches", "Attendance tracking"],
+] as const;
+
 export const sportLinks = [
   ["soccer", "Soccer"],
   ["cricket", "Cricket"],
@@ -222,7 +274,10 @@ export function publicPaths(): string[] {
     "/privacy",
     "/terms",
     "/support",
-    ...Object.keys(alternatives).map((slug) => `/alternatives/${slug}`),
+    "/blog",
+    ...blogPosts.map((post) => `/blog/${post.slug}`),
+    ...Object.keys(guides).map((slug) => `/guides/${slug}`),
+    ...Object.keys(features).map((slug) => `/features/${slug}`),
     ...Object.keys(sports).map((slug) => `/sports/${slug}`),
   ];
 }

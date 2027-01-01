@@ -3,15 +3,17 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleHostedRequest } from "../worker/hosted.ts";
-import { alternatives, sports } from "../shared/marketing.ts";
+import { features, guides, sports } from "../shared/marketing.ts";
 
 // A marketing path we prerender but that has no data behind it is a genuine
 // 404 (e.g. /sports/quidditch), not the SPA shell served with a 200.
 function isUnknownMarketingPath(pathname: string): boolean {
   const sport = pathname.match(/^\/sports\/([^/]+)$/)?.[1];
   if (sport) return !sports[sport];
-  const alternative = pathname.match(/^\/alternatives\/([^/]+)$/)?.[1];
-  if (alternative) return !alternatives[alternative];
+  const feature = pathname.match(/^\/features\/([^/]+)$/)?.[1];
+  if (feature) return !features[feature];
+  const guide = pathname.match(/^\/guides\/([^/]+)$/)?.[1];
+  if (guide) return !guides[guide];
   return false;
 }
 

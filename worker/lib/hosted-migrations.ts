@@ -28,7 +28,11 @@ export const hostedMigrations = [
     "sql": "ALTER TABLE players ADD COLUMN email TEXT;\nALTER TABLE players ADD COLUMN phone TEXT;\nALTER TABLE players ADD COLUMN address TEXT;\nALTER TABLE players ADD COLUMN guardian_name TEXT;\nALTER TABLE players ADD COLUMN guardian_email TEXT;\nALTER TABLE players ADD COLUMN guardian_phone TEXT;\nALTER TABLE players ADD COLUMN photo_data TEXT;\nALTER TABLE players ADD COLUMN photo_type TEXT;\n\nALTER TABLE teams ADD COLUMN suspended_at TEXT;\n\nCREATE TABLE site_settings (\n  key TEXT PRIMARY KEY NOT NULL,\n  value TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\n\nINSERT INTO site_settings (key, value, updated_at) VALUES\n  ('team_creation_enabled', '1', '2027-01-01T00:00:00.000Z'),\n  ('free_team_limit', '3', '2027-01-01T00:00:00.000Z'),\n  ('promotion_enabled', '0', '2027-01-01T00:00:00.000Z'),\n  ('promotion_title', '', '2027-01-01T00:00:00.000Z'),\n  ('promotion_body', '', '2027-01-01T00:00:00.000Z');\n\nCREATE TABLE admin_events (\n  id TEXT PRIMARY KEY NOT NULL,\n  kind TEXT NOT NULL,\n  detail TEXT NOT NULL,\n  created_at TEXT NOT NULL\n);\nCREATE INDEX admin_events_created_idx ON admin_events (created_at);\n"
   },
   {
-    "name": "0008_attendance_audit.sql",
+    "name": "0008_push_subscriptions.sql",
+    "sql": "CREATE TABLE push_subscriptions (\n  id TEXT PRIMARY KEY NOT NULL,\n  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n  endpoint TEXT NOT NULL,\n  p256dh TEXT NOT NULL,\n  auth TEXT NOT NULL,\n  user_agent TEXT,\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\nCREATE UNIQUE INDEX push_subscriptions_endpoint_idx ON push_subscriptions (endpoint);\nCREATE INDEX push_subscriptions_user_id_idx ON push_subscriptions (user_id);\n\nINSERT OR IGNORE INTO feature_flags (id, key, enabled, description, created_at, updated_at) VALUES\n  ('flag_push', 'push', 1, 'Web Push notifications for announcements, events, and RSVP reminders', '2027-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z');\n"
+  },
+  {
+    "name": "0009_attendance_audit.sql",
     "sql": "ALTER TABLE attendance ADD COLUMN marked_by TEXT REFERENCES users(id);\n"
   }
 ] as const;

@@ -96,10 +96,11 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 ## Notices, export, and the installable app
 
 - Coaches and owners post announcements, add events, cancel events, and send RSVP reminders. Other active team members get an in-app notice. If `RESEND_API_KEY` is set, the app also tries email and still keeps the in-app notice when sending fails.
+- Members can also opt in to Web Push per device from **Notices**. When push is set up, the same announcements, new and cancelled events, and RSVP reminders arrive as a device notification even when the app is closed. Push needs a VAPID keypair in `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`; without them the opt-in is hidden and nothing else changes. On iPhone the app must be added to the Home Screen first. Generate a keypair with `npx web-push generate-vapid-keys` or any P-256 VAPID generator.
 - Open **Notices** in the header to read them. Notices stay scoped to the signed-in account.
 - Roster CSV is available to team members. Attendance CSV is available to coaches and owners.
 - The app can be installed from a browser that supports install prompts. After the schedule or an event has been opened online, those reads can be viewed again while offline. RSVP changes still need a connection.
-- Marketing pages live at `/alternatives/teamsnap`, `/alternatives/spond`, and a sport page for each supported sport except custom. Those public pages have their own titles, descriptions, and canonical URLs. The sitemap lists them.
+- Marketing pages live at `/features/free-rsvp`, `/features/weekly-schedule`, and a sport page for each supported sport except custom. Those public pages have their own titles, descriptions, and canonical URLs. The sitemap lists them. The old `/alternatives/*` routes 301-redirect to these standalone feature pages.
 - Usage counters track owned teams, roster size, events created, and RSVP submissions. The free plan still allows unlimited roster and events. 500 events is a soft tracking limit, not a block. Owning a 4th team is still blocked.
 
 ## Scripts
@@ -136,7 +137,7 @@ The published database starts empty. Create an account, confirm it, then create 
 - Team announcements and event comments
 - iCal download and a revocable team subscribe URL
 - Server-side team membership checks and a 3-team free cap
-- In-app notices, with email when a provider is configured
+- In-app notices, with email when a provider is configured, and opt-in Web Push per device when VAPID keys are set
 - Installable app and offline viewing of the last saved schedule and RSVP
 - Roster and attendance CSV export
 - Sport and comparison pages with structured data

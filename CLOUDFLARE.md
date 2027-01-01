@@ -70,6 +70,14 @@ npx wrangler secret put RESEND_API_KEY
 
 12. In Resend, verify `the1stinning.com` and allow `admin@the1stinning.com` as a sender. The app sends confirmation, invite, and notice email as `1stInning <admin@the1stinning.com>`. Resend has to accept that sender before those emails can be delivered.
 
+Optional: to turn on Web Push, generate a VAPID keypair (`npx web-push generate-vapid-keys`) and store the keys as Worker secrets. The public key is not secret, but storing all three together keeps them in one place. Until they are set, the push opt-in is hidden and everything else works unchanged.
+
+```bash
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY
+npx wrangler secret put VAPID_SUBJECT   # e.g. mailto:admin@the1stinning.com
+```
+
 13. Attach the domain to the Worker. In `wrangler.jsonc`:
 
 ```json

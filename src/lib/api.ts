@@ -122,7 +122,22 @@ export type EventDetail = {
     members: { userId: string; name: string; role: string }[];
   };
   notices: { id: string; message: string; dueAt: string }[];
-  reminder?: { stored: number; emailed: number; fallback: boolean; message: string };
+  reminderInfo?: {
+    reachableCount: number;
+    channels: string[];
+    canRemind: boolean;
+    reason: "cancelled" | "past" | "none" | null;
+    lastSentAt: string | null;
+  };
+  reminder?: {
+    stored: number;
+    emailed: number;
+    skipped?: boolean;
+    reachableCount?: number;
+    channels?: string[];
+    fallback: boolean;
+    message: string;
+  };
   copy?: CopyResult;
 };
 

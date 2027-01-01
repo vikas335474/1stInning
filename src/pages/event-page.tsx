@@ -323,6 +323,19 @@ export function EventPage() {
   const started =
     Boolean(detail.event.startsAt) && Date.parse(detail.event.startsAt as string) <= Date.now();
   const draftSession = !cancelled && !started;
+  const info = detail.reminderInfo;
+  const channelText =
+    info && info.channels.length
+      ? info.channels.map((channel) => (channel === "in_app" ? "in-app notice" : "email")).join(" + ")
+      : "";
+  const remindReason =
+    info?.reason === "past"
+      ? "This session has already started, so RSVP reminders are off."
+      : info?.reason === "none"
+        ? "Everyone reachable has already responded, so there is no one to remind."
+        : info?.reason === "cancelled"
+          ? "This date is cancelled."
+          : null;
 
   return (
     <div className="space-y-5">
@@ -340,7 +353,9 @@ export function EventPage() {
       ))}
       {detail.reminder ? (
         <Alert>
-          <AlertTitle>Reminders stored</AlertTitle>
+          <AlertTitle>
+            {detail.reminder.skipped ? "Reminder skipped" : detail.reminder.stored > 0 ? "Reminders sent" : "Nothing to send"}
+          </AlertTitle>
           <AlertDescription>{detail.reminder.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -606,9 +621,25 @@ export function EventPage() {
               </>
             )}
             {!cancelled ? (
-              <Button variant="outline" disabled={pending} onClick={() => void remind()}>
-                Remind people who have not responded
-              </Button>
+              <div className="space-y-1">
+                <Button
+                  variant="outline"
+                  disabled={pending || !info?.canRemind}
+                  onClick={() => void remind()}
+                >
+                  {info && info.canRemind
+                    ? `Remind ${info.reachableCount} ${info.reachableCount === 1 ? "person" : "people"}${channelText ? ` by ${channelText}` : ""}`
+                    : "Remind people who have not responded"}
+                </Button>
+                {remindReason ? (
+                  <p className="text-xs text-muted-foreground">{remindReason}</p>
+                ) : info && info.canRemind ? (
+                  <p className="text-xs text-muted-foreground">
+                    Sends to {info.reachableCount} recipient{info.reachableCount === 1 ? "" : "s"} who still
+                    owe an RSVP. Repeated clicks within a minute are ignored.
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </CardContent>
         </Card>

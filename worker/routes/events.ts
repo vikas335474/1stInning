@@ -31,7 +31,7 @@ import { incrementTeamMetric } from "../lib/usage";
 import { linkedPlayerIds, userCanRsvpForPlayer } from "../lib/guardians";
 import { parseIso, parseOccurrenceCount, weeklyOccurrenceStarts } from "../lib/recurrence";
 import { getSessionUser } from "../lib/session";
-import { nowIso } from "../lib/time";
+import { hasStarted, nowIso } from "../lib/time";
 import { optionalString, readJson, requiredString } from "../lib/validate";
 
 type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
@@ -292,6 +292,89 @@ eventRoutes.post("/:teamId/events", async (c) => {
   );
 });
 
+type ReminderRecipient = { userId: string; email: string | null; playerId: string | null };
+type ReminderTargets = {
+  userRecipients: ReminderRecipient[];
+  rosterEmails: { email: string; playerId: string }[];
+  reachableCount: number;
+  channels: string[];
+};
+
+// Work out who a reminder can still reach for this event. A reminder targets
+// members who have not responded (in-app, plus email when we have an address)
+// and roster email addresses on file that no member account already covers.
+// Used both to preview the send in event detail and to send it, so the count a
+// coach sees is exactly who gets contacted.
+function computeReminderTargets(input: {
+  selfUserId: string;
+  roster: (typeof players.$inferSelect)[];
+  members: { userId: string; email: string | null }[];
+  rsvpRows: (typeof rsvps.$inferSelect)[];
+  guardians: (typeof playerGuardians.$inferSelect)[];
+}): ReminderTargets {
+  const respondedPlayers = new Set(
+    input.rsvpRows.filter((row) => row.playerId).map((row) => row.playerId),
+  );
+  const respondedUsers = new Set(
+    input.rsvpRows.filter((row) => row.respondentKey?.startsWith("user:")).map((row) => row.userId),
+  );
+  const userRecipients = new Map<string, ReminderRecipient>();
+  for (const member of input.members) {
+    if (member.userId === input.selfUserId) continue;
+    if (!respondedUsers.has(member.userId)) {
+      userRecipients.set(member.userId, { userId: member.userId, email: member.email ?? null, playerId: null });
+    }
+  }
+  for (const player of input.roster) {
+    if (respondedPlayers.has(player.id)) continue;
+    const linkedUsers = [
+      player.userId,
+      ...input.guardians.filter((row) => row.playerId === player.id).map((row) => row.userId),
+    ].filter((value): value is string => Boolean(value));
+    for (const userId of linkedUsers) {
+      if (userId === input.selfUserId) continue;
+      const member = input.members.find((row) => row.userId === userId);
+      if (!member) continue;
+      userRecipients.set(userId, { userId, email: member.email ?? null, playerId: player.id });
+    }
+  }
+  const emailedAddresses = new Set(
+    [...userRecipients.values()]
+      .map((recipient) => recipient.email?.toLowerCase())
+      .filter((value): value is string => Boolean(value)),
+  );
+  const rosterEmails: { email: string; playerId: string }[] = [];
+  for (const player of input.roster) {
+    if (respondedPlayers.has(player.id)) continue;
+    for (const address of [player.email, player.guardianEmail]) {
+      const email = address?.trim().toLowerCase();
+      if (!email || emailedAddresses.has(email)) continue;
+      emailedAddresses.add(email);
+      rosterEmails.push({ email, playerId: player.id });
+    }
+  }
+  const recipients = [...userRecipients.values()];
+  const channels: string[] = [];
+  if (recipients.length > 0) channels.push("in_app");
+  if (recipients.some((recipient) => recipient.email) || rosterEmails.length > 0) channels.push("email");
+  return {
+    userRecipients: recipients,
+    rosterEmails,
+    reachableCount: recipients.length + rosterEmails.length,
+    channels,
+  };
+}
+
+async function latestReminderAt(env: Env, eventId: string): Promise<string | null> {
+  const db = drizzle(env.DB);
+  const rows = await db.select().from(rsvpReminders).where(eq(rsvpReminders.eventId, eventId));
+  let latest: string | null = null;
+  for (const row of rows) {
+    if (!latest || String(row.createdAt) > latest) latest = row.createdAt;
+  }
+  return latest;
+}
+
 async function eventDetail(
   env: Env,
   access: {
@@ -365,10 +448,35 @@ async function eventDetail(
       ),
     );
 
+  const targets = computeReminderTargets({
+    selfUserId: access.user.id,
+    roster,
+    members: members.map((member) => ({ userId: member.userId, email: member.email })),
+    rsvpRows,
+    guardians,
+  });
+  const sessionPast = hasStarted(event.startsAt);
+  const cancelled = event.status === "cancelled";
+  const lastSentAt = await latestReminderAt(env, event.id);
+  const reminderInfo = {
+    reachableCount: targets.reachableCount,
+    channels: targets.channels,
+    canRemind: !cancelled && !sessionPast && targets.reachableCount > 0,
+    reason: cancelled
+      ? "cancelled"
+      : sessionPast
+        ? "past"
+        : targets.reachableCount === 0
+          ? "none"
+          : null,
+    lastSentAt,
+  };
+
   return {
     event: serializeEvent(event, access.team.sport, split, roster.length),
     canManage: access.membership.role === "owner" || access.membership.role === "coach",
     myRsvp: mySelf ? { status: mySelf.status, note: mySelf.note } : null,
+    reminderInfo,
     linkedPlayerIds: linked,
     players: playerRsvps,
     members: members.map((member) => {
@@ -638,6 +746,12 @@ eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
   if (event.status === "cancelled") {
     return c.json({ error: "This event was cancelled." }, 409);
   }
+  if (hasStarted(event.startsAt)) {
+    return c.json(
+      { error: "This session has already started, so an RSVP reminder would not help." },
+      409,
+    );
+  }
   const db = drizzle(c.env.DB);
   const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
   const members = await db
@@ -654,71 +768,84 @@ eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
     .select()
     .from(playerGuardians)
     .where(eq(playerGuardians.teamId, access.team.id));
-  const respondedPlayers = new Set(rsvpRows.filter((row) => row.playerId).map((row) => row.playerId));
-  const respondedUsers = new Set(
-    rsvpRows.filter((row) => row.respondentKey?.startsWith("user:")).map((row) => row.userId),
-  );
 
-  const recipients = new Map<string, { userId: string; email: string; playerId: string | null }>();
-  for (const member of members) {
-    if (member.userId === access.user.id) continue;
-    if (!respondedUsers.has(member.userId)) {
-      recipients.set(member.userId, { userId: member.userId, email: member.email, playerId: null });
-    }
+  const targets = computeReminderTargets({
+    selfUserId: access.user.id,
+    roster,
+    members: members.map((member) => ({ userId: member.userId, email: member.email })),
+    rsvpRows,
+    guardians,
+  });
+
+  // Nobody reachable still owes an RSVP: say so rather than sending an empty
+  // reminder. The button is also disabled in this state in the UI.
+  if (targets.reachableCount === 0) {
+    const detail = await eventDetail(c.env, access, event.id);
+    return c.json({
+      ...detail,
+      reminder: {
+        stored: 0,
+        emailed: 0,
+        skipped: false,
+        reachableCount: 0,
+        channels: [],
+        fallback: false,
+        message:
+          "Nobody still needs a reminder. Everyone with an account has responded, and any unlinked players have no email on file.",
+      },
+    });
   }
-  for (const player of roster) {
-    if (respondedPlayers.has(player.id)) continue;
-    const linkedUsers = [
-      player.userId,
-      ...guardians.filter((row) => row.playerId === player.id).map((row) => row.userId),
-    ].filter((value): value is string => Boolean(value));
-    for (const userId of linkedUsers) {
-      if (userId === access.user.id) continue;
-      const member = members.find((row) => row.userId === userId);
-      if (!member) continue;
-      recipients.set(userId, { userId, email: member.email, playerId: player.id });
-    }
+
+  // Prevent duplicate sends from a repeated click: if a batch for this event
+  // went out in the last minute, ignore the click instead of sending again.
+  const lastSentAt = await latestReminderAt(c.env, event.id);
+  if (lastSentAt && Date.now() - Date.parse(lastSentAt) < 60_000) {
+    const detail = await eventDetail(c.env, access, event.id);
+    return c.json({
+      ...detail,
+      reminder: {
+        stored: 0,
+        emailed: 0,
+        skipped: true,
+        reachableCount: targets.reachableCount,
+        channels: targets.channels,
+        fallback: false,
+        message: "Reminders were just sent a moment ago, so this click was ignored to avoid duplicates.",
+      },
+    });
   }
 
   const timestamp = nowIso();
   const message = `Please RSVP for ${event.title ?? "the upcoming event"} on ${access.team.name}.`;
   let emailed = 0;
   let stored = 0;
-  const emailedAddresses = new Set(
-    [...recipients.values()].map((recipient) => recipient.email.toLowerCase()),
-  );
-  for (const player of roster) {
-    if (respondedPlayers.has(player.id)) continue;
-    for (const address of [player.email, player.guardianEmail]) {
-      const email = address?.trim().toLowerCase();
-      if (!email || emailedAddresses.has(email)) continue;
-      emailedAddresses.add(email);
-      const emailSent = await sendEmail(c.env, {
-        to: email,
-        subject: `RSVP reminder: ${event.title ?? access.team.name}`,
-        text: `${message}\n\nThis reminder is for ${player.name}.`,
-      });
-      if (emailSent) emailed += 1;
-      await db.insert(rsvpReminders).values({
-        id: newId(),
-        teamId: access.team.id,
-        eventId: event.id,
-        createdBy: access.user.id,
-        recipientUserId: null,
-        recipientPlayerId: player.id,
-        channel: emailSent ? "email" : "roster_email",
-        emailAttempted: 1,
-        emailSent: emailSent ? 1 : 0,
-        status: "open",
-        message,
-        dueAt: timestamp,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      });
-      stored += 1;
-    }
+  for (const target of targets.rosterEmails) {
+    const player = roster.find((row) => row.id === target.playerId);
+    const emailSent = await sendEmail(c.env, {
+      to: target.email,
+      subject: `RSVP reminder: ${event.title ?? access.team.name}`,
+      text: `${message}\n\nThis reminder is for ${player?.name ?? "a player"}.`,
+    });
+    if (emailSent) emailed += 1;
+    await db.insert(rsvpReminders).values({
+      id: newId(),
+      teamId: access.team.id,
+      eventId: event.id,
+      createdBy: access.user.id,
+      recipientUserId: null,
+      recipientPlayerId: target.playerId,
+      channel: emailSent ? "email" : "roster_email",
+      emailAttempted: 1,
+      emailSent: emailSent ? 1 : 0,
+      status: "open",
+      message,
+      dueAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+    stored += 1;
   }
-  for (const recipient of recipients.values()) {
+  for (const recipient of targets.userRecipients) {
     let emailSent = false;
     const attempted = Boolean(recipient.email);
     if (recipient.email) {
@@ -760,36 +887,20 @@ eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
     stored += 1;
   }
 
-  if (stored === 0) {
-    await db.insert(rsvpReminders).values({
-      id: newId(),
-      teamId: access.team.id,
-      eventId: event.id,
-      createdBy: access.user.id,
-      recipientUserId: null,
-      recipientPlayerId: null,
-      channel: "in_app",
-      emailAttempted: 0,
-      emailSent: 0,
-      status: "open",
-      message: `No linked accounts still need an RSVP for ${event.title ?? "this event"}. Unlinked players are listed on the event page.`,
-      dueAt: timestamp,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    });
-  }
-
   const detail = await eventDetail(c.env, access, event.id);
   return c.json({
     ...detail,
     reminder: {
       stored,
       emailed,
+      skipped: false,
+      reachableCount: targets.reachableCount,
+      channels: targets.channels,
       fallback: emailed === 0,
       message:
         emailed > 0
-          ? `Reminders sent by email to ${emailed} people. In-app notices were stored as well.`
-          : "Email could not be sent. In-app notices are showing on the team and event pages.",
+          ? `Reminders sent by email to ${emailed} ${emailed === 1 ? "person" : "people"}. In-app notices were stored as well.`
+          : "Reminders stored as in-app notices. Email was not sent, so they show on the team and event pages.",
     },
   });
 });

@@ -99,7 +99,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 - Open **Notices** in the header to read them. Notices stay scoped to the signed-in account.
 - Roster CSV is available to team members. Attendance CSV is available to coaches and owners.
 - The app can be installed from a browser that supports install prompts. After the schedule or an event has been opened online, those reads can be viewed again while offline. RSVP changes still need a connection.
-- Marketing pages live at `/alternatives/teamsnap`, `/alternatives/spond`, and `/sports/soccer` plus the other listed sports.
+- Marketing pages live at `/alternatives/teamsnap`, `/alternatives/spond`, and a sport page for each supported sport except custom. Those public pages have their own titles, descriptions, and canonical URLs. The sitemap lists them.
 - Usage counters track owned teams, roster size, events created, and RSVP submissions. The free plan still allows unlimited roster and events. 500 events is a soft tracking limit, not a block. Owning a 4th team is still blocked.
 
 ## Scripts
@@ -111,7 +111,7 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 | `npm run db:seed` | Insert the demo coach, parent, sample team, attendance history, announcements, and events if missing |
 | `npm test` | Run auth, team-scoping, free-plan, event, RSVP, attendance, insights, messaging, iCal, notices, CSV, and usage tests |
 | `npm run typecheck` | Typecheck the UI, Worker, and config |
-| `npm run build` | Production build of the SPA and Worker, then Postgres migrations when `DATABASE_URL` is set |
+| `npm run build` | Production build of the SPA and Worker, prerendered public pages, sitemap, then Postgres migrations when `DATABASE_URL` is set |
 | `npx tsx scripts/hosted-smoke.ts` | Exercise the published API path against a local Postgres fallback |
 
 ## Published app

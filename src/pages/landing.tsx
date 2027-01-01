@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { SiteFooter } from "@/components/site-footer";
+import { sportLinks } from "../../shared/marketing";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/lib/session";
@@ -62,6 +63,25 @@ export function LandingPage() {
             Sport choice is stored with the team so later screens can say Match or Game, Training or Practice.
           </CardContent>
         </Card>
+      </section>
+      <section className="space-y-3">
+        <h2 className="font-heading text-xl font-semibold">Compare and pick a sport</h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">
+          See how the free plan compares, then open the page for the sport you coach.
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <Link className="underline" to="/alternatives/teamsnap">
+            TeamSnap alternative
+          </Link>
+          <Link className="underline" to="/alternatives/spond">
+            Spond alternative
+          </Link>
+          {sportLinks.map(([id, label]) => (
+            <Link key={id} className="underline" to={`/sports/${id}`}>
+              {label}
+            </Link>
+          ))}
+        </div>
       </section>
       <SiteFooter />
     </div>

@@ -1,4 +1,13 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /teams
+Disallow: /notifications
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /magic
+Disallow: /magic-link
+Disallow: /verify
+Disallow: /invite
 
-Sitemap: https://1stinning.com/sitemap.xml
+Sitemap: https://1stinning.apps.grok.bot/sitemap.xml

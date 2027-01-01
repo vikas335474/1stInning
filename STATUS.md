@@ -16,7 +16,7 @@ Live sign-up was still failing with a 500 after earlier publishes. The latest pu
 | 2. Events and RSVP | Done | Practices, matches, tournaments, weekly series, location, Yes/No/Maybe, reminders, attendance |
 | 3. Insights | Done | Attendance rate, most and least match attendance, weekly summary |
 | 4. PWA and notifications | Done for in-app notices and email | Installable app, offline schedule viewing, in-app notices, email when sending succeeds. Push notifications are not built yet. |
-| 5. Polish and SEO pages | Done | Homepage, TeamSnap and Spond comparison pages, sport pages |
+| 5. Polish and SEO pages | Done | Homepage, comparison pages, sport pages, per-page titles, canonical tags, sitemap, and prerendered public HTML. Search engines still cannot crawl the current app while it stays private. |
 | 6. Usage tracking and soft limits | Done | Usage counters, 3-team free cap, soft event tracking that does not block the free plan |
 
 Also shipped from the nice-to-have list: roster CSV and attendance CSV.
@@ -28,6 +28,7 @@ Photo uploads and push notifications are now part of the plan. They are not buil
 | Item | Status | Plan |
 | --- | --- | --- |
 | Cloudflare hosting and `the1stinning.com` | Ready to start | Follow [CLOUDFLARE.md](CLOUDFLARE.md). The domain can stay registered at Hostinger. Cloudflare becomes the DNS host, and the Worker serves the site. |
+| SEO crawl files and public pages | Done for the current host | Public pages have their own titles, descriptions, and canonical tags. The sitemap lists the homepage, comparison pages, and sport pages. A blog is still not written. Crawlers cannot index the app until it is public. |
 | Photo uploads | Planned | Store team and event photos in R2. Coaches and owners upload and delete. Team members can view. Files stay team-scoped and are served through the app, not as public bucket links. Accept JPEG, PNG, and WebP, with a size limit. |
 | Push notifications | Planned | Add Web Push on top of the current in-app notices. A signed-in member can allow notifications. Announcements, schedule changes, and RSVP reminders send a push when a subscription exists. In-app notices and email stay as the fallback. On iPhone, the person has to add the app to the Home Screen before the browser will allow push. |
 

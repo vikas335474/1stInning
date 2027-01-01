@@ -13,11 +13,16 @@ Use `the1stinning.com`. Keep the domain registered at Hostinger if you want. Clo
 
 The Worker config still has placeholder D1 and KV ids. Replace those with the ids Cloudflare prints. Do not deploy with the placeholder ids.
 
-`npm run build` in this repo also prepares the current published host and runs Postgres migrations. For Cloudflare, build with the Vite Worker build instead:
+`npm run build` in this repo also prepares the current published host and runs Postgres migrations. For Cloudflare, build the Worker, then write the public SEO pages and sitemap for `the1stinning.com` before deploy:
 
 ```bash
 npx tsc -b && npx vite build
+node scripts/prepare-host-dist.mjs
+PUBLIC_SITE_ORIGIN=https://the1stinning.com npx tsx scripts/prerender-seo.mjs
+PUBLIC_SITE_ORIGIN=https://the1stinning.com npx tsx scripts/write-seo-files.mjs
 ```
+
+The prerender step writes the public pages into `dist/client`, which is the folder the Worker deploy uploads.
 
 ## Steps
 
@@ -57,6 +62,9 @@ npx wrangler kv namespace create SESSIONS
 
 ```bash
 npx tsc -b && npx vite build
+node scripts/prepare-host-dist.mjs
+PUBLIC_SITE_ORIGIN=https://the1stinning.com npx tsx scripts/prerender-seo.mjs
+PUBLIC_SITE_ORIGIN=https://the1stinning.com npx tsx scripts/write-seo-files.mjs
 npx wrangler deploy
 ```
 

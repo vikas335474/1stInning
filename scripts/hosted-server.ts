@@ -60,10 +60,13 @@ createServer((req, res) => {
       return;
     }
     const requested = path.normalize(path.join(dist, url.pathname));
+    const nested = path.join(requested, "index.html");
     const file =
       requested.startsWith(dist) && existsSync(requested) && statSync(requested).isFile()
         ? requested
-        : path.join(dist, "index.html");
+        : nested.startsWith(dist) && existsSync(nested)
+          ? nested
+          : path.join(dist, "index.html");
     res.setHeader("content-type", types[path.extname(file)] || "application/octet-stream");
     createReadStream(file).pipe(res);
   })().catch((error: unknown) => {

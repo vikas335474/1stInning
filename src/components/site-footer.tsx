@@ -1,13 +1,5 @@
 import { Link } from "react-router-dom";
-
-const sports = [
-  ["soccer", "Soccer"],
-  ["cricket", "Cricket"],
-  ["basketball", "Basketball"],
-  ["baseball", "Baseball"],
-  ["hockey", "Hockey"],
-  ["volleyball", "Volleyball"],
-] as const;
+import { sportLinks } from "../../shared/marketing";
 
 export function SiteFooter() {
   return (
@@ -21,7 +13,7 @@ export function SiteFooter() {
         <Link className="underline" to="/alternatives/spond">
           Spond alternative
         </Link>
-        {sports.map(([id, label]) => (
+        {sportLinks.map(([id, label]) => (
           <Link key={id} className="underline" to={`/sports/${id}`}>
             {label} teams
           </Link>

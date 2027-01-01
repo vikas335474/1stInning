@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/app-shell";
+import { SeoManager } from "@/components/seo-manager";
 import { RequireAuth } from "@/components/require-auth";
 import { SessionProvider } from "@/lib/session";
 import { MagicConsumePage, MagicLinkPage, SignInPage, SignUpPage, VerifyEmailPage } from "@/pages/auth";
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <SessionProvider>
       <BrowserRouter>
+        <SeoManager />
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/" element={<LandingPage />} />

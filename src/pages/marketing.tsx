@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { HERO_ART, sportArt } from "@/lib/sport-art";
 import { useSession } from "@/lib/session";
-import { comparisonRows, features, sports, type MarketingCopy } from "../../shared/marketing";
+import { comparisonRows, features, guides, sports, type MarketingCopy } from "../../shared/marketing";
 
 function MarketingPage({
   copy,
@@ -89,6 +89,23 @@ export function FeaturePage() {
     );
   }
   return <MarketingPage copy={copy} showComparison image={HERO_ART} imageAlt="Youth players with a coach" />;
+}
+
+export function GuidePage() {
+  const { slug } = useParams();
+  const copy = slug ? guides[slug] : undefined;
+  if (!copy) {
+    return (
+      <div className="space-y-3">
+        <h1 className="font-heading text-2xl font-semibold">Guide not found</h1>
+        <p className="text-sm text-muted-foreground">That guide is not available.</p>
+        <Link className="underline" to="/">
+          Back to 1stInning
+        </Link>
+      </div>
+    );
+  }
+  return <MarketingPage copy={copy} image={HERO_ART} imageAlt="A coach checking who is coming on a phone" />;
 }
 
 export function SportPage() {

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { BrandMark } from "@/components/brand";
-import { sportLinks } from "../../shared/marketing";
+import { guideLinks, sportLinks } from "../../shared/marketing";
 
 export function SiteFooter() {
   return (
@@ -17,6 +17,14 @@ export function SiteFooter() {
         <Link className="underline" to="/faq">
           Questions
         </Link>
+        <Link className="underline" to="/blog">
+          Blog
+        </Link>
+        {guideLinks.map(([slug, label]) => (
+          <Link key={slug} className="underline" to={`/guides/${slug}`}>
+            {label}
+          </Link>
+        ))}
         <Link className="underline" to="/features/free-rsvp">
           Free RSVP
         </Link>

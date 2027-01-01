@@ -10,7 +10,9 @@ import { isLoopbackRequest, sendEmail } from "../lib/email";
 import { getSessionUser } from "../lib/session";
 import { addMs, nowIso } from "../lib/time";
 import { setTeamMetric } from "../lib/usage";
-import { normalizeEmail, optionalString, readJson, requiredString } from "../lib/validate";
+import { publicPlayer, decodePhoto } from "../lib/player-view";
+import { recordAdminEvent } from "../lib/site";
+import { normalizeEmail, optionalEmail, optionalPhone, optionalString, readJson, requiredString } from "../lib/validate";
 
 type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
 
@@ -52,14 +54,15 @@ rosterRoutes.get("/:teamId/players", async (c) => {
     .select()
     .from(playerGuardians)
     .where(eq(playerGuardians.teamId, access.team.id));
+  const canManage = membershipCanManage(access.membership);
   return c.json({
     players: rows.map((player) => ({
-      ...player,
+      ...publicPlayer(player, canManage),
       guardianUserIds: guardians
         .filter((row) => row.playerId === player.id)
         .map((row) => row.userId),
     })),
-    canManage: membershipCanManage(access.membership),
+    canManage,
   });
 });
 
@@ -76,6 +79,10 @@ rosterRoutes.post("/:teamId/players", async (c) => {
   if (!name) {
     return c.json({ error: "Enter the player's name." }, 400);
   }
+  const contact = readContact(body);
+  if ("error" in contact) {
+    return c.json({ error: contact.error }, 400);
+  }
   const timestamp = nowIso();
   const player = {
     id: newId(),
@@ -84,6 +91,9 @@ rosterRoutes.post("/:teamId/players", async (c) => {
     jerseyNumber: optionalString(body.jerseyNumber, 8),
     position: optionalString(body.position, 40),
     notes: optionalString(body.notes, 240),
+    ...contact,
+    photoData: null,
+    photoType: null,
     userId: null,
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -96,8 +106,29 @@ rosterRoutes.post("/:teamId/players", async (c) => {
     .where(eq(players.teamId, access.team.id))
     .get();
   await setTeamMetric(c.env, access.team.id, "roster_players", total?.value ?? 0);
-  return c.json({ player }, 201);
+  return c.json({ player: publicPlayer(player, true) }, 201);
 });
+
+function readContact(body: Record<string, unknown>) {
+  const email = optionalEmail(body.email);
+  const guardianEmail = optionalEmail(body.guardianEmail);
+  const phone = optionalPhone(body.phone);
+  const guardianPhone = optionalPhone(body.guardianPhone);
+  if (email === undefined || guardianEmail === undefined) {
+    return { error: "Enter a valid email, or leave it blank." };
+  }
+  if (phone === undefined || guardianPhone === undefined) {
+    return { error: "Enter a phone number with digits only, or leave it blank." };
+  }
+  return {
+    email,
+    phone,
+    address: optionalString(body.address, 200),
+    guardianName: optionalString(body.guardianName, 80),
+    guardianEmail,
+    guardianPhone,
+  };
+}
 
 rosterRoutes.patch("/:teamId/players/:playerId", async (c) => {
   const access = await requireMember(c, c.req.param("teamId"));
@@ -121,19 +152,110 @@ rosterRoutes.patch("/:teamId/players/:playerId", async (c) => {
   if (!name) {
     return c.json({ error: "Enter the player's name." }, 400);
   }
+  const contact = readContact({
+    email: body.email === undefined ? existing.email : body.email,
+    phone: body.phone === undefined ? existing.phone : body.phone,
+    address: body.address === undefined ? existing.address : body.address,
+    guardianName: body.guardianName === undefined ? existing.guardianName : body.guardianName,
+    guardianEmail: body.guardianEmail === undefined ? existing.guardianEmail : body.guardianEmail,
+    guardianPhone: body.guardianPhone === undefined ? existing.guardianPhone : body.guardianPhone,
+  });
+  if ("error" in contact) {
+    return c.json({ error: contact.error }, 400);
+  }
   const updated = {
     name,
     jerseyNumber:
       body.jerseyNumber === undefined ? existing.jerseyNumber : optionalString(body.jerseyNumber, 8),
     position: body.position === undefined ? existing.position : optionalString(body.position, 40),
     notes: body.notes === undefined ? existing.notes : optionalString(body.notes, 240),
+    ...contact,
     updatedAt: nowIso(),
   };
   await db
     .update(players)
     .set(updated)
     .where(and(eq(players.id, existing.id), eq(players.teamId, access.team.id)));
-  return c.json({ player: { ...existing, ...updated } });
+  return c.json({ player: publicPlayer({ ...existing, ...updated }, true) });
+});
+
+rosterRoutes.get("/:teamId/players/:playerId/photo", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  const db = drizzle(c.env.DB);
+  const player = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.id, c.req.param("playerId")), eq(players.teamId, access.team.id)))
+    .get();
+  if (!player?.photoData || !player.photoType) {
+    return c.json({ error: "No photo for this player." }, 404);
+  }
+  const bytes = decodePhoto(player.photoData);
+  if (!bytes) {
+    return c.json({ error: "No photo for this player." }, 404);
+  }
+  const body = new Uint8Array(bytes.byteLength);
+  body.set(bytes);
+  return new Response(body, {
+    headers: {
+      "Content-Type": player.photoType,
+      "Cache-Control": "private, max-age=60",
+    },
+  });
+});
+
+rosterRoutes.post("/:teamId/players/:playerId/photo", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can change the roster." }, 403);
+  }
+  const db = drizzle(c.env.DB);
+  const existing = await db
+    .select()
+    .from(players)
+    .where(and(eq(players.id, c.req.param("playerId")), eq(players.teamId, access.team.id)))
+    .get();
+  if (!existing) {
+    return c.json({ error: "Player not found." }, 404);
+  }
+  const body = await readJson(c.req.raw);
+  const contentType = typeof body.contentType === "string" ? body.contentType : "";
+  const data = typeof body.data === "string" ? body.data.replace(/^data:[^;]+;base64,/, "") : "";
+  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType) || !data) {
+    return c.json({ error: "Upload a JPEG, PNG, or WebP photo." }, 400);
+  }
+  const bytes = decodePhoto(data);
+  if (!bytes || bytes.byteLength === 0 || bytes.byteLength > 180_000) {
+    return c.json({ error: "Use a photo smaller than 180 KB." }, 400);
+  }
+  await db
+    .update(players)
+    .set({ photoData: data, photoType: contentType, updatedAt: nowIso() })
+    .where(and(eq(players.id, existing.id), eq(players.teamId, access.team.id)));
+  await recordAdminEvent(c.env, "player_photo", `${access.team.name}: photo saved for ${existing.name}`);
+  return c.json({ ok: true, hasPhoto: true });
+});
+
+rosterRoutes.delete("/:teamId/players/:playerId/photo", async (c) => {
+  const access = await requireMember(c, c.req.param("teamId"));
+  if ("error" in access) {
+    return c.json({ error: access.error }, access.status);
+  }
+  if (!membershipCanManage(access.membership)) {
+    return c.json({ error: "Only coaches and owners can change the roster." }, 403);
+  }
+  const db = drizzle(c.env.DB);
+  await db
+    .update(players)
+    .set({ photoData: null, photoType: null, updatedAt: nowIso() })
+    .where(and(eq(players.id, c.req.param("playerId")), eq(players.teamId, access.team.id)));
+  return c.json({ ok: true });
 });
 
 rosterRoutes.delete("/:teamId/players/:playerId", async (c) => {

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { PromotionBanner } from "@/components/promotion-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { sportLinks } from "../../shared/marketing";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ export function LandingPage() {
 
   return (
     <div className="space-y-8">
+      <PromotionBanner />
       <section className="rounded-2xl bg-[oklch(0.32_0.06_150)] px-5 py-10 text-white sm:px-10 sm:py-14">
         <p className="text-sm font-medium text-white/80">Free for volunteer coaches</p>
         <h1 className="mt-3 max-w-xl font-heading text-3xl font-semibold tracking-tight sm:text-5xl">

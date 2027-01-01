@@ -16,13 +16,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc -b && npx vite build
-      - name: Deploy Worker
-        run: npx wrangler deploy
+      - name: Apply D1 Migrations
+        run: npx wrangler d1 migrations apply first-inning-db --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Apply D1 Migrations
-        run: npx wrangler d1 migrations apply first-inning-db --remote
+      - name: Deploy Worker
+        run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

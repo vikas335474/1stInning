@@ -39,8 +39,45 @@ export function optionalString(value: unknown, max = 240): string | null {
   return trimmed;
 }
 
+const COMMON_PASSWORDS = new Set([
+  "password",
+  "password1",
+  "password123",
+  "1234567890",
+  "qwertyuiop",
+  "letmein123",
+  "iloveyou12",
+]);
+
+export function passwordProblem(value: unknown): string | null {
+  if (typeof value !== "string" || value.length < 10 || value.length > 200) {
+    return "Use at least 10 characters, with a letter and a number.";
+  }
+  if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) {
+    return "Use at least 10 characters, with a letter and a number.";
+  }
+  if (COMMON_PASSWORDS.has(value.toLowerCase())) {
+    return "Choose a less common password.";
+  }
+  return null;
+}
+
 export function passwordOk(value: unknown): value is string {
-  return typeof value === "string" && value.length >= 8 && value.length <= 200;
+  return passwordProblem(value) === null;
+}
+
+export function optionalEmail(value: unknown): string | null | undefined {
+  if (value == null || value === "") return null;
+  return normalizeEmail(value) ?? undefined;
+}
+
+export function optionalPhone(value: unknown): string | null | undefined {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 32 || !/^[+0-9()\-.\s]+$/.test(trimmed)) return undefined;
+  return trimmed;
 }
 
 export async function readJson(request: Request): Promise<Record<string, unknown>> {

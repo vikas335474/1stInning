@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { notifications, teamMembers, users } from "../db/schema";
+import { notifications, players, teamMembers, users } from "../db/schema";
 import type { Env } from "../env";
 import { newId } from "./crypto";
 import { sendEmail } from "./email";
@@ -28,6 +28,7 @@ export async function notifyTeam(env: Env, notice: Notice): Promise<void> {
       .where(and(eq(teamMembers.teamId, notice.teamId), eq(teamMembers.status, "active")));
 
     const timestamp = nowIso();
+    const emailed = new Set(members.map((member) => member.email.toLowerCase()));
     for (const member of members) {
       if (notice.exceptUserId && member.userId === notice.exceptUserId) continue;
       await notifyUser(env, {
@@ -40,6 +41,20 @@ export async function notifyTeam(env: Env, notice: Notice): Promise<void> {
         href: notice.href,
         timestamp,
       });
+    }
+
+    const roster = await db.select().from(players).where(eq(players.teamId, notice.teamId));
+    for (const player of roster) {
+      for (const address of [player.email, player.guardianEmail]) {
+        const email = address?.trim().toLowerCase();
+        if (!email || emailed.has(email)) continue;
+        emailed.add(email);
+        await sendEmail(env, {
+          to: email,
+          subject: notice.title,
+          text: `${notice.body}\n\nThis message is for ${player.name} on the team roster.`,
+        });
+      }
     }
   } catch (error) {
     console.error("Could not store team notifications", error);

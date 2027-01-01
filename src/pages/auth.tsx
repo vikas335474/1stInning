@@ -17,7 +17,7 @@ function nextPath(params: URLSearchParams) {
 }
 
 export function SignInPage() {
-  const { setUser } = useSession();
+  const { refresh } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [email, setEmail] = useState("");
@@ -30,11 +30,11 @@ export function SignInPage() {
     setPending(true);
     setError(null);
     try {
-      const data = await api<{ user: User }>("/api/auth/signin", {
+      await api<{ user: User }>("/api/auth/signin", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      setUser(data.user);
+      await refresh();
       navigate(nextPath(params));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not sign in.");
@@ -123,7 +123,8 @@ export function SignUpPage() {
           <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         <Field label="Password" htmlFor="password">
-          <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+          <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={10} required />
+          <p className="text-xs text-muted-foreground">At least 10 characters, with a letter and a number.</p>
         </Field>
         <Button className="w-full" type="submit" disabled={pending}>
           {pending ? "Creating account…" : "Create free team"}
@@ -189,7 +190,7 @@ export function MagicLinkPage() {
 }
 
 export function VerifyEmailPage() {
-  const { setUser } = useSession();
+  const { refresh } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
@@ -200,11 +201,11 @@ export function VerifyEmailPage() {
     setPending(true);
     setError(null);
     try {
-      const data = await api<{ user: User }>("/api/auth/verify", {
+      await api<{ user: User }>("/api/auth/verify", {
         method: "POST",
         body: JSON.stringify({ token }),
       });
-      setUser(data.user);
+      await refresh();
       navigate("/teams/new");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not confirm this account.");
@@ -229,7 +230,7 @@ export function VerifyEmailPage() {
 }
 
 export function MagicConsumePage() {
-  const { setUser } = useSession();
+  const { refresh } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
@@ -240,11 +241,11 @@ export function MagicConsumePage() {
     setPending(true);
     setError(null);
     try {
-      const data = await api<{ user: User }>("/api/auth/magic-link/consume", {
+      await api<{ user: User }>("/api/auth/magic-link/consume", {
         method: "POST",
         body: JSON.stringify({ token }),
       });
-      setUser(data.user);
+      await refresh();
       navigate("/teams");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not use this sign-in link.");

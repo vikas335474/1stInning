@@ -96,6 +96,11 @@ export function AppShell() {
                 >
                   Teams
                 </NavLink>
+                {user.siteAdmin ? (
+                  <NavLink to="/admin" className="text-sm text-muted-foreground hover:text-foreground">
+                    Admin
+                  </NavLink>
+                ) : null}
                 <span className="hidden max-w-40 truncate text-sm text-muted-foreground md:inline">
                   {user.name}
                 </span>

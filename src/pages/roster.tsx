@@ -24,11 +24,23 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, downloadFile, type Member, type Player, type Team } from "@/lib/api";
+import { fileToAvatar } from "@/lib/photo";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
 type TeamContext = { team: Team; canManage: boolean };
 
-const emptyForm = { name: "", jerseyNumber: "", position: "", notes: "" };
+const emptyForm = {
+  name: "",
+  jerseyNumber: "",
+  position: "",
+  notes: "",
+  email: "",
+  phone: "",
+  address: "",
+  guardianName: "",
+  guardianEmail: "",
+  guardianPhone: "",
+};
 
 export function RosterPage() {
   const { teamId } = useParams();
@@ -47,6 +59,7 @@ export function RosterPage() {
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
 
   async function load() {
     if (!teamId) return;
@@ -70,6 +83,7 @@ export function RosterPage() {
   function openCreate() {
     setEditing(null);
     setForm(emptyForm);
+    setPhotoFile(null);
     setDialogOpen(true);
   }
 
@@ -80,7 +94,14 @@ export function RosterPage() {
       jerseyNumber: player.jerseyNumber ?? "",
       position: player.position ?? "",
       notes: player.notes ?? "",
+      email: player.email ?? "",
+      phone: player.phone ?? "",
+      address: player.address ?? "",
+      guardianName: player.guardianName ?? "",
+      guardianEmail: player.guardianEmail ?? "",
+      guardianPhone: player.guardianPhone ?? "",
     });
+    setPhotoFile(null);
     setDialogOpen(true);
   }
 
@@ -90,15 +111,24 @@ export function RosterPage() {
     setPending(true);
     setError(null);
     try {
+      let playerId = editing?.id;
       if (editing) {
         await api(`/api/teams/${teamId}/players/${editing.id}`, {
           method: "PATCH",
           body: JSON.stringify(form),
         });
       } else {
-        await api(`/api/teams/${teamId}/players`, {
+        const created = await api<{ player: Player }>(`/api/teams/${teamId}/players`, {
           method: "POST",
           body: JSON.stringify(form),
+        });
+        playerId = created.player.id;
+      }
+      if (photoFile && playerId) {
+        const photo = await fileToAvatar(photoFile);
+        await api(`/api/teams/${teamId}/players/${playerId}/photo`, {
+          method: "POST",
+          body: JSON.stringify(photo),
         });
       }
       setDialogOpen(false);
@@ -179,7 +209,9 @@ export function RosterPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-heading text-xl font-semibold">Roster</h2>
-          <p className="text-sm text-muted-foreground">Unlimited players and guardians on the free plan.</p>
+          <p className="text-sm text-muted-foreground">
+            Unlimited players. Add a photo, email, and phone so same-name players stay distinct and notices can reach a family that has not joined yet.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -211,12 +243,25 @@ export function RosterPage() {
             <Card key={player.id} size="sm">
               <CardHeader>
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="flex items-start gap-3">
+                    {player.hasPhoto ? (
+                      <img
+                        src={`/api/teams/${teamId}/players/${player.id}/photo?v=${encodeURIComponent(player.updatedAt ?? "")}`}
+                        alt=""
+                        className="size-12 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-12 items-center justify-center rounded-full bg-muted text-sm font-medium">
+                        {player.name.slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <div>
                     <CardTitle>
                       {player.jerseyNumber ? `#${player.jerseyNumber} ` : ""}
                       {player.name}
                     </CardTitle>
                     <CardDescription>{player.position || "No position set"}</CardDescription>
+                    </div>
                   </div>
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button
@@ -240,9 +285,24 @@ export function RosterPage() {
                   </div>
                 </div>
               </CardHeader>
-              {player.notes || (player.guardianUserIds && player.guardianUserIds.length > 0) ? (
+              {player.notes || player.email || player.phone || player.guardianEmail || player.guardianPhone || (player.guardianUserIds && player.guardianUserIds.length > 0) ? (
                 <CardContent className="space-y-1 text-muted-foreground">
                   {player.notes ? <p>{player.notes}</p> : null}
+                  {canManage && (player.email || player.phone) ? (
+                    <p>
+                      {player.email ? <a className="underline" href={`mailto:${player.email}`}>{player.email}</a> : null}
+                      {player.email && player.phone ? " · " : null}
+                      {player.phone ? <a className="underline" href={`tel:${player.phone}`}>{player.phone}</a> : null}
+                    </p>
+                  ) : null}
+                  {canManage && (player.guardianName || player.guardianEmail || player.guardianPhone) ? (
+                    <p>
+                      Guardian {player.guardianName || "contact"}
+                      {player.guardianEmail ? ` · ${player.guardianEmail}` : ""}
+                      {player.guardianPhone ? ` · ${player.guardianPhone}` : ""}
+                    </p>
+                  ) : null}
+                  {canManage && player.address ? <p>{player.address}</p> : null}
                   {player.guardianUserIds && player.guardianUserIds.length > 0 ? (
                     <p>
                       Linked parent:{" "}
@@ -426,12 +486,51 @@ export function RosterPage() {
           <form onSubmit={(event) => void savePlayer(event)}>
             <DialogHeader>
               <DialogTitle>{editing ? "Edit player" : "Add player"}</DialogTitle>
-              <DialogDescription>Name is required. Jersey, position, and notes are optional.</DialogDescription>
+              <DialogDescription>
+                Name is required. Photo, email, phone, guardian contact, and address are optional. Notices email the player and guardian when those addresses are filled in. Phone numbers are for you to call or text. The app does not send SMS.
+              </DialogDescription>
             </DialogHeader>
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
               <div className="space-y-2">
                 <Label htmlFor="player-name">Name</Label>
                 <Input id="player-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-photo">Photo</Label>
+                <Input
+                  id="player-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="player-email">Player email</Label>
+                  <Input id="player-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="player-phone">Player phone</Label>
+                  <Input id="player-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="guardian-name">Guardian name</Label>
+                <Input id="guardian-name" value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="guardian-email">Guardian email</Label>
+                  <Input id="guardian-email" type="email" value={form.guardianEmail} onChange={(e) => setForm({ ...form, guardianEmail: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="guardian-phone">Guardian phone</Label>
+                  <Input id="guardian-phone" value={form.guardianPhone} onChange={(e) => setForm({ ...form, guardianPhone: e.target.value })} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="player-address">Address</Label>
+                <Input id="player-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">

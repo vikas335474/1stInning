@@ -14,7 +14,8 @@ import {
   getSessionUser,
 } from "../lib/session";
 import { addMs, isExpired, nowIso } from "../lib/time";
-import { normalizeEmail, passwordOk, readJson, requiredString } from "../lib/validate";
+import { isSiteAdmin, recordAdminEvent } from "../lib/site";
+import { normalizeEmail, passwordProblem, readJson, requiredString } from "../lib/validate";
 
 type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
 
@@ -41,7 +42,7 @@ function appOrigin(request: Request, env: Env): string {
 
 authRoutes.get("/me", async (c) => {
   const user = await getSessionUser(c.env, c.req.raw);
-  return c.json({ user });
+  return c.json({ user, siteAdmin: await isSiteAdmin(c.env, user) });
 });
 
 authRoutes.post("/signup", async (c) => {
@@ -52,8 +53,9 @@ authRoutes.post("/signup", async (c) => {
   const email = normalizeEmail(body.email);
   const name = requiredString(body.name, 80);
   const password = body.password;
-  if (!email || !name || !passwordOk(password)) {
-    return c.json({ error: "Enter a name, a valid email, and a password of at least 8 characters." }, 400);
+  const passwordError = passwordProblem(password);
+  if (!email || !name || typeof password !== "string" || passwordError) {
+    return c.json({ error: passwordError ?? "Enter a name, a valid email, and a password." }, 400);
   }
   const existing = await findUserByEmail(c.env, email);
   if (existing) {
@@ -97,6 +99,7 @@ authRoutes.post("/signup", async (c) => {
     console.log(`[1stInning] Confirm account for ${email}: ${verifyUrl}`);
   }
   if (!sent && !isLoopbackRequest(c.req.raw)) {
+    await recordAdminEvent(c.env, "signup_email_failed", `Confirmation email was not sent for ${email}`);
     return c.json(
       {
         error: "We could not send a confirmation email. Try again later.",
@@ -105,6 +108,7 @@ authRoutes.post("/signup", async (c) => {
       503,
     );
   }
+  await recordAdminEvent(c.env, "signup_pending", `Pending signup for ${email}`);
   return c.json(
     {
       pending: true,

@@ -651,6 +651,40 @@ eventRoutes.post("/:teamId/events/:eventId/reminders", async (c) => {
   const message = `Please RSVP for ${event.title ?? "the upcoming event"} on ${access.team.name}.`;
   let emailed = 0;
   let stored = 0;
+  const emailedAddresses = new Set(
+    [...recipients.values()].map((recipient) => recipient.email.toLowerCase()),
+  );
+  for (const player of roster) {
+    if (respondedPlayers.has(player.id)) continue;
+    for (const address of [player.email, player.guardianEmail]) {
+      const email = address?.trim().toLowerCase();
+      if (!email || emailedAddresses.has(email)) continue;
+      emailedAddresses.add(email);
+      const emailSent = await sendEmail(c.env, {
+        to: email,
+        subject: `RSVP reminder: ${event.title ?? access.team.name}`,
+        text: `${message}\n\nThis reminder is for ${player.name}.`,
+      });
+      if (emailSent) emailed += 1;
+      await db.insert(rsvpReminders).values({
+        id: newId(),
+        teamId: access.team.id,
+        eventId: event.id,
+        createdBy: access.user.id,
+        recipientUserId: null,
+        recipientPlayerId: player.id,
+        channel: emailSent ? "email" : "roster_email",
+        emailAttempted: 1,
+        emailSent: emailSent ? 1 : 0,
+        status: "open",
+        message,
+        dueAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      stored += 1;
+    }
+  }
   for (const recipient of recipients.values()) {
     let emailSent = false;
     const attempted = Boolean(recipient.email);

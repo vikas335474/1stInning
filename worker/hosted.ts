@@ -112,6 +112,7 @@ export async function hostedEnv(): Promise<Env> {
     ENVIRONMENT: "production",
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     APP_ORIGIN: process.env.APP_ORIGIN,
+    SITE_ADMIN_EMAIL: process.env.SITE_ADMIN_EMAIL,
   };
 }
 

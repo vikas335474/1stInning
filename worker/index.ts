@@ -3,6 +3,8 @@ import { drizzle } from "drizzle-orm/d1";
 import { featureFlags } from "./db/schema";
 import type { Env, PublicUser } from "./env";
 import { csrfRejected } from "./lib/csrf";
+import { getTeam } from "./lib/access";
+import { adminRoutes, siteRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { calendarFeedRoutes, calendarRoutes } from "./routes/calendar";
 import { eventRoutes } from "./routes/events";
@@ -36,6 +38,21 @@ app.get("/api/feature-flags", async (c) => {
   });
 });
 
+app.use("/api/teams/:teamId/*", async (c, next) => {
+  const method = c.req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    await next();
+    return;
+  }
+  const team = await getTeam(c.env, c.req.param("teamId"));
+  if (team?.suspendedAt) {
+    return c.json({ error: "This team is paused by the site owner." }, 403);
+  }
+  await next();
+});
+
+app.route("/api/site", siteRoutes);
+app.route("/api/admin", adminRoutes);
 app.route("/api/auth", authRoutes);
 app.route("/api/notifications", notificationRoutes);
 app.route("/api/usage", usageRoutes);

@@ -49,7 +49,7 @@ A sample parent is also seeded so you can try guardian RSVP:
 - Password: the same local password printed by the seed
 - Linked player: Maya Chen
 
-New accounts must confirm the email before they can sign in. Magic links and confirmation links work without an email provider while you run the app on this machine: the one-time URL is printed in the server log. The API never returns that link. A hosted copy of the app emails the link, and needs `RESEND_API_KEY` for that delivery. Until that key is set, hosted sign-up returns a clear error instead of creating an account that cannot be confirmed.
+New accounts need a password of at least 10 characters with a letter and a number, and must confirm the email before they can sign in. Magic links and confirmation links work without an email provider while you run the app on this machine: the one-time URL is printed in the server log. The API never returns that link. A hosted copy of the app emails the link, and needs `RESEND_API_KEY` for that delivery. Until that key is set, hosted sign-up returns a clear error instead of creating an account that cannot be confirmed.
 
 Demo accounts are seeded only into the local database. The seed refuses to run when `NODE_ENV` is `production`. Do not run the seed against a live database.
 
@@ -116,7 +116,9 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 
 ## Published app
 
-The live app is private. Sign-up on that copy sends a confirmation email from `1stInning <admin@the1stinning.com>` and does not print the link in a browser. If Resend rejects the send, sign-up returns an error and the account stays unconfirmed. Resend must allow that sender on `the1stinning.com`.
+The live site is `the1stinning.com`. Sign-up sends a confirmation email from `1stInning <admin@the1stinning.com>` and does not print the link in a browser. If Resend rejects the send, sign-up returns an error and the account stays unconfirmed. Resend must allow that sender on `the1stinning.com`.
+
+The site owner opens **Admin** after signing in. If `SITE_ADMIN_EMAIL` is set, that account is the owner. If it is not set, the earliest account is the owner.
 
 The published database starts empty. Create an account, confirm it, then create a team. The local demo login does not exist on the published app.
 
@@ -125,7 +127,8 @@ The published database starts empty. Create an account, confirm it, then create 
 - Email/password and magic-link auth with hashed passwords, email confirmation, and a session cookie
 - Roles: Owner, Coach/Manager, Parent, Player
 - Team creation with sport, age group, and season
-- Roster add/edit/remove, invite links, and parent-player links
+- Roster add/edit/remove, player photo, contact email and phone, guardian contact, invite links, and parent-player links
+- Site admin page for promotions, team onboarding limits, paused teams, and the activity log
 - Schedule for practices/training, matches/games, and tournaments, including weekly series
 - RSVP with counts, unanswered list, and in-app reminders
 - Attendance marking, copy from RSVP, and per-player history

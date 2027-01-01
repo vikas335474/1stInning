@@ -1,7 +1,7 @@
 import { and, count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-import { FREE_TEAM_LIMIT } from "../../shared/roles";
+import { readSiteSettings, recordAdminEvent } from "../lib/site";
 import { isSportId, sportDisplayName, sportLabels } from "../../shared/sports";
 import { teamMembers, teams } from "../db/schema";
 import type { Env, PublicUser } from "../env";
@@ -39,6 +39,7 @@ function serializeTeam(
     season: team.season,
     ownerId: team.ownerId,
     plan: team.plan,
+    suspendedAt: team.suspendedAt,
     role,
     labels: sportLabels(team.sport),
     createdAt: team.createdAt,
@@ -63,12 +64,13 @@ teamRoutes.get("/", async (c) => {
     .from(teams)
     .where(eq(teams.ownerId, user.id))
     .get();
+  const settings = await readSiteSettings(c.env);
 
   return c.json({
     teams: rows.map((row) => serializeTeam(row.team, row.role)),
     usage: {
       ownedTeams: owned?.value ?? 0,
-      freeTeamLimit: FREE_TEAM_LIMIT,
+      freeTeamLimit: settings.freeTeamLimit,
     },
   });
 });
@@ -88,6 +90,11 @@ teamRoutes.post("/", async (c) => {
     return c.json({ error: "Name the custom sport." }, 400);
   }
 
+  const settings = await readSiteSettings(c.env);
+  if (!settings.teamCreationEnabled) {
+    return c.json({ error: "New teams are paused by the site owner. Try again later." }, 403);
+  }
+
   const db = drizzle(c.env.DB);
   const owned = await db
     .select({ value: count() })
@@ -95,12 +102,12 @@ teamRoutes.post("/", async (c) => {
     .where(eq(teams.ownerId, user.id))
     .get();
   const ownedCount = owned?.value ?? 0;
-  if (ownedCount >= FREE_TEAM_LIMIT) {
+  if (ownedCount >= settings.freeTeamLimit) {
     return c.json(
       {
-        error: `Free accounts can own up to ${FREE_TEAM_LIMIT} teams. You already have ${ownedCount}.`,
+        error: `Free accounts can own up to ${settings.freeTeamLimit} teams. You already have ${ownedCount}.`,
         code: "TEAM_LIMIT",
-        usage: { ownedTeams: ownedCount, freeTeamLimit: FREE_TEAM_LIMIT },
+        usage: { ownedTeams: ownedCount, freeTeamLimit: settings.freeTeamLimit },
       },
       403,
     );
@@ -131,6 +138,7 @@ teamRoutes.post("/", async (c) => {
   });
   await setAccountMetric(c.env, user.id, "teams_owned", ownedCount + 1);
   await setTeamMetric(c.env, teamId, "roster_players", 0);
+  await recordAdminEvent(c.env, "team_created", `${name} was created.`);
 
   const team = await getTeam(c.env, teamId);
   return c.json({ team: serializeTeam(team!, "owner") }, 201);
@@ -157,6 +165,9 @@ teamRoutes.patch("/:teamId", async (c) => {
   const team = await getTeam(c.env, teamId);
   if (!team || !membership) {
     return c.json({ error: "Team not found." }, 404);
+  }
+  if (team.suspendedAt) {
+    return c.json({ error: "This team is paused by the site owner." }, 403);
   }
   if (!membershipCanManage(membership)) {
     return c.json({ error: "Only coaches and owners can update team details." }, 403);

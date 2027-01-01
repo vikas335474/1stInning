@@ -38,9 +38,27 @@ exportRoutes.get("/:teamId/export/roster.csv", async (c) => {
   }
   const db = drizzle(c.env.DB);
   const rows = await db.select().from(players).where(eq(players.teamId, access.team.id));
+  const canManage = membershipCanManage(access.membership);
   const csv = toCsv(
-    ["name", "jersey_number", "position", "notes"],
-    rows.map((player) => [player.name, player.jerseyNumber, player.position, player.notes]),
+    canManage
+      ? ["name", "jersey_number", "position", "email", "phone", "guardian_name", "guardian_email", "guardian_phone", "address", "notes"]
+      : ["name", "jersey_number", "position", "notes"],
+    rows.map((player) =>
+      canManage
+        ? [
+            player.name,
+            player.jerseyNumber,
+            player.position,
+            player.email,
+            player.phone,
+            player.guardianName,
+            player.guardianEmail,
+            player.guardianPhone,
+            player.address,
+            player.notes,
+          ]
+        : [player.name, player.jerseyNumber, player.position, player.notes],
+    ),
   );
   return csvResponse(`${access.team.name.replaceAll(/[^a-z0-9]+/gi, "-").toLowerCase()}-roster.csv`, csv);
 });

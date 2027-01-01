@@ -80,6 +80,7 @@ export const teams = sqliteTable(
       .notNull()
       .references(() => users.id),
     plan: text("plan").notNull().default("free"),
+    suspendedAt: text("suspended_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -119,6 +120,14 @@ export const players = sqliteTable(
     jerseyNumber: text("jersey_number"),
     position: text("position"),
     notes: text("notes"),
+    email: text("email"),
+    phone: text("phone"),
+    address: text("address"),
+    guardianName: text("guardian_name"),
+    guardianEmail: text("guardian_email"),
+    guardianPhone: text("guardian_phone"),
+    photoData: text("photo_data"),
+    photoType: text("photo_type"),
     userId: text("user_id").references(() => users.id),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
@@ -416,4 +425,21 @@ export const calendarFeeds = sqliteTable(
     index("calendar_feeds_team_id_idx").on(table.teamId),
     index("calendar_feeds_team_active_idx").on(table.teamId, table.revokedAt),
   ],
+);
+
+export const siteSettings = sqliteTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const adminEvents = sqliteTable(
+  "admin_events",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    detail: text("detail").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("admin_events_created_idx").on(table.createdAt)],
 );

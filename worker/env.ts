@@ -4,6 +4,7 @@ export type Env = {
   ENVIRONMENT?: string;
   RESEND_API_KEY?: string;
   APP_ORIGIN?: string;
+  SITE_ADMIN_EMAIL?: string;
 };
 
 export type PublicUser = {

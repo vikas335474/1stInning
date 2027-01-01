@@ -17,11 +17,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
-    setLoading(true);
     setError(null);
     try {
-      const data = await api<{ user: User | null }>("/api/auth/me");
-      setUser(data.user);
+      const data = await api<{ user: User | null; siteAdmin?: boolean }>("/api/auth/me");
+      setUser(data.user ? { ...data.user, siteAdmin: Boolean(data.siteAdmin) } : null);
     } catch {
       setUser(null);
     } finally {

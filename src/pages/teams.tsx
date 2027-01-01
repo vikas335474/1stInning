@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PromotionBanner } from "@/components/promotion-banner";
 import { api, ApiError, type Team } from "@/lib/api";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
@@ -40,6 +41,7 @@ export function TeamsPage() {
 
   return (
     <div className="space-y-5">
+      <PromotionBanner />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-heading text-2xl font-semibold">Your teams</h1>
@@ -53,7 +55,7 @@ export function TeamsPage() {
       </div>
       {atLimit ? (
         <p className="rounded-lg border bg-muted px-3 py-2 text-sm">
-          You have reached the free limit of 3 teams per account. You can still join other teams by invite.
+          You have reached the free limit of {usage?.freeTeamLimit ?? 3} teams per account. You can still join other teams by invite.
         </p>
       ) : null}
       {teams.length === 0 ? (

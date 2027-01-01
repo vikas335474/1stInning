@@ -38,6 +38,7 @@ export type User = {
   id: string;
   email: string;
   name: string;
+  siteAdmin?: boolean;
 };
 
 export type Team = {
@@ -50,6 +51,7 @@ export type Team = {
   season: string;
   ownerId: string;
   plan: string;
+  suspendedAt?: string | null;
   role: string;
   labels: {
     match: string;
@@ -67,6 +69,14 @@ export type Player = {
   position: string | null;
   notes: string | null;
   userId: string | null;
+  hasPhoto?: boolean;
+  updatedAt?: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  guardianName?: string | null;
+  guardianEmail?: string | null;
+  guardianPhone?: string | null;
   guardianUserIds?: string[];
 };
 

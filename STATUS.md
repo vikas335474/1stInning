@@ -4,7 +4,7 @@ Updated 1 January 2027.
 
 The six MVP build phases from the product specification are implemented and pushed to `main` on GitHub (`vikas335474/1stInning`) and Origin (`vikas-gupta-dev/1stinning`).
 
-The published app is private. Only a signed-in owner can open it. It has no custom domain yet.
+The site is live at `the1stinning.com`. The earlier Grok Build copy can stay private.
 
 Live sign-up was still failing with a 500 after earlier publishes. The latest published code changes the hosted API handler so it can accept the request shapes the host sends. That live sign-up path has not been rechecked from this environment, because the private app turns away requests that are not signed in. Confirmation email on the live app is sent as `1stInning <admin@the1stinning.com>` and needs Resend to accept that sender. `RESEND_API_KEY` is bound to the app.
 
@@ -23,16 +23,18 @@ Also shipped from the nice-to-have list: roster CSV and attendance CSV.
 
 ## Next plan
 
-Photo uploads and push notifications are now part of the plan. They are not built yet.
+Player photos, roster contact details, and the site admin page are built. Push notifications are still not built.
 
 | Item | Status | Plan |
 | --- | --- | --- |
-| Cloudflare hosting and `the1stinning.com` | Ready to start | Follow [CLOUDFLARE.md](CLOUDFLARE.md). The domain can stay registered at Hostinger. Cloudflare becomes the DNS host, and the Worker serves the site. |
+| Cloudflare hosting and `the1stinning.com` | Live | The Worker serves `the1stinning.com`. |
+| Roster contact and photos | Done | Coaches can save a player photo, email, phone, address, and guardian contact. Team notices and RSVP reminders email those addresses when the person has not joined yet. Phone numbers are shown for the coach to call or text. The app does not send SMS. |
+| Site admin | Done | The site owner can open `/admin` to see accounts, teams, and the activity log, pause team creation or a team, change the free team limit, and publish a promotion. |
 | SEO crawl files and public pages | Done for the current host | Public pages have their own titles, descriptions, and canonical tags. The sitemap lists the homepage, comparison pages, and sport pages. A blog is still not written. Crawlers cannot index the app until it is public. |
-| Photo uploads | Planned | Store team and event photos in R2. Coaches and owners upload and delete. Team members can view. Files stay team-scoped and are served through the app, not as public bucket links. Accept JPEG, PNG, and WebP, with a size limit. |
+| Photo uploads | Player photos done | Player photos are stored with the roster and served only to signed-in team members. Team and event photo albums are not built. |
 | Push notifications | Planned | Add Web Push on top of the current in-app notices. A signed-in member can allow notifications. Announcements, schedule changes, and RSVP reminders send a push when a subscription exists. In-app notices and email stay as the fallback. On iPhone, the person has to add the app to the Home Screen before the browser will allow push. |
 
-Suggested order: move the site to Cloudflare and `the1stinning.com`, then add photo uploads, then add push notifications. Photo uploads depend on R2, which belongs on the Cloudflare account.
+The next remaining item is push notifications.
 
 ## Not in this next plan
 
@@ -52,6 +54,6 @@ A Cloudflare deployment would use the Worker, D1, and KV already used in local d
 
 ## Checks
 
-`npm test` last passed on 1 January 2027: 4 files, 15 tests.
+`npm test` last passed on 1 January 2027: 4 files, 15 tests. New passwords must be at least 10 characters and include a letter and a number.
 
 Local hosted sign-up returned a confirmation step. The live private app still needs a signed-in check of **Create free team** on `/sign-up`.

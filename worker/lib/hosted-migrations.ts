@@ -22,5 +22,9 @@ export const hostedMigrations = [
   {
     "name": "0006_kv_store.sql",
     "sql": "CREATE TABLE IF NOT EXISTS kv_store (\n  key TEXT PRIMARY KEY NOT NULL,\n  value TEXT NOT NULL,\n  expires_at TEXT\n);\n"
+  },
+  {
+    "name": "0007_roster_admin.sql",
+    "sql": "ALTER TABLE players ADD COLUMN email TEXT;\nALTER TABLE players ADD COLUMN phone TEXT;\nALTER TABLE players ADD COLUMN address TEXT;\nALTER TABLE players ADD COLUMN guardian_name TEXT;\nALTER TABLE players ADD COLUMN guardian_email TEXT;\nALTER TABLE players ADD COLUMN guardian_phone TEXT;\nALTER TABLE players ADD COLUMN photo_data TEXT;\nALTER TABLE players ADD COLUMN photo_type TEXT;\n\nALTER TABLE teams ADD COLUMN suspended_at TEXT;\n\nCREATE TABLE site_settings (\n  key TEXT PRIMARY KEY NOT NULL,\n  value TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\n\nINSERT INTO site_settings (key, value, updated_at) VALUES\n  ('team_creation_enabled', '1', '2027-01-01T00:00:00.000Z'),\n  ('free_team_limit', '3', '2027-01-01T00:00:00.000Z'),\n  ('promotion_enabled', '0', '2027-01-01T00:00:00.000Z'),\n  ('promotion_title', '', '2027-01-01T00:00:00.000Z'),\n  ('promotion_body', '', '2027-01-01T00:00:00.000Z');\n\nCREATE TABLE admin_events (\n  id TEXT PRIMARY KEY NOT NULL,\n  kind TEXT NOT NULL,\n  detail TEXT NOT NULL,\n  created_at TEXT NOT NULL\n);\nCREATE INDEX admin_events_created_idx ON admin_events (created_at);\n"
   }
 ] as const;

@@ -9,6 +9,7 @@ import { EventPage } from "@/pages/event-page";
 import { InsightsPage } from "@/pages/insights";
 import { InvitePage } from "@/pages/invite";
 import { LandingPage } from "@/pages/landing";
+import { AdminPage } from "@/pages/admin";
 import { AlternativePage, SportPage } from "@/pages/marketing";
 import { MessagesPage } from "@/pages/messages";
 import { NotificationsPage } from "@/pages/notifications";
@@ -39,6 +40,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <NotificationsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <RequireAuth>
+                  <AdminPage />
                 </RequireAuth>
               }
             />

@@ -61,6 +61,7 @@ export function metaForPath(pathname: string): PageMeta {
     "/teams": "Your teams | 1stInning",
     "/teams/new": "Create a team | 1stInning",
     "/notifications": "Notices | 1stInning",
+    "/admin": "Site admin | 1stInning",
   };
   return {
     title: titles[pathname] ?? "1stInning",

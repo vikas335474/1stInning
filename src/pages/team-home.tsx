@@ -46,6 +46,11 @@ export function TeamLayout() {
 
   return (
     <div className="space-y-5">
+      {team.suspendedAt ? (
+        <p className="rounded-lg border bg-muted px-3 py-2 text-sm">
+          This team is paused by the site owner. You can still view it, but changes are blocked.
+        </p>
+      ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">

@@ -11,7 +11,8 @@ import { InvitePage } from "@/pages/invite";
 import { LandingPage } from "@/pages/landing";
 import { AdminPage } from "@/pages/admin";
 import { FaqPage } from "@/pages/faq";
-import { AlternativePage, SportPage } from "@/pages/marketing";
+import { AlternativePage, GuidePage, SportPage } from "@/pages/marketing";
+import { BlogIndexPage, BlogPostPage } from "@/pages/blog";
 import { WalkthroughPage } from "@/pages/walkthrough";
 import { MessagesPage } from "@/pages/messages";
 import { NotificationsPage } from "@/pages/notifications";
@@ -37,6 +38,9 @@ export default function App() {
             <Route path="/invite/:token" element={<InvitePage />} />
             <Route path="/walkthrough" element={<WalkthroughPage />} />
             <Route path="/faq" element={<FaqPage />} />
+            <Route path="/guides/:slug" element={<GuidePage />} />
+            <Route path="/blog" element={<BlogIndexPage />} />
+            <Route path="/blog/:slug" element={<BlogPostPage />} />
             <Route path="/alternatives/:slug" element={<AlternativePage />} />
             <Route path="/sports/:sport" element={<SportPage />} />
             <Route

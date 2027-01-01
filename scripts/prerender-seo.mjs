@@ -3,7 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { faqs } from "../shared/faq.ts";
-import { alternatives, comparisonRows, homeMeta, sports } from "../shared/marketing.ts";
+import { blogMeta, blogPosts } from "../shared/blog.ts";
+import { alternatives, comparisonRows, guides, homeMeta, sports } from "../shared/marketing.ts";
 import { DEFAULT_SITE_ORIGIN } from "../shared/site.ts";
 import { walkthroughMeta, walkthroughSteps } from "../shared/walkthrough.ts";
 
@@ -171,6 +172,79 @@ const pages = [
     },
   ],
 ];
+
+pages.push([
+  "/blog",
+  blogMeta.title,
+  blogMeta.description,
+  blogMeta.heading,
+  blogMeta.lead,
+  `<ul>${blogPosts
+    .map(
+      (post) =>
+        `<li><a href="/blog/${escapeHtml(post.slug)}"><h2>${escapeHtml(post.heading)}</h2></a><p>${escapeHtml(post.description)}</p></li>`,
+    )
+    .join("")}</ul>`,
+  {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: blogMeta.heading,
+    description: blogMeta.description,
+    url: `${origin}/blog`,
+    blogPost: blogPosts.map((post) => ({
+      "@type": "BlogPosting",
+      headline: post.heading,
+      description: post.description,
+      datePublished: post.date,
+      dateModified: post.updated ?? post.date,
+      author: { "@type": "Organization", name: post.author },
+      url: `${origin}/blog/${post.slug}`,
+    })),
+  },
+]);
+
+for (const post of blogPosts) {
+  const article = post.sections
+    .map(
+      (section) =>
+        `${section.heading ? `<h2>${escapeHtml(section.heading)}</h2>` : ""}${section.paragraphs
+          .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
+          .join("")}`,
+    )
+    .join("");
+  pages.push([
+    `/blog/${post.slug}`,
+    post.title,
+    post.description,
+    post.heading,
+    post.lead,
+    `<p><time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time> · ${escapeHtml(post.author)}</p>${article}`,
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: post.heading,
+      description: post.description,
+      datePublished: post.date,
+      dateModified: post.updated ?? post.date,
+      author: { "@type": "Organization", name: post.author },
+      publisher: {
+        "@type": "Organization",
+        name: "1stInning",
+        logo: { "@type": "ImageObject", url: `${origin}/icon-512.png` },
+      },
+      image: `${origin}/brand/hero.webp`,
+      mainEntityOfPage: `${origin}/blog/${post.slug}`,
+      url: `${origin}/blog/${post.slug}`,
+    },
+  ]);
+}
+
+for (const [slug, copy] of Object.entries(guides)) {
+  const points = copy.points
+    .map((point) => `<section><h2>${escapeHtml(point.title)}</h2><p>${escapeHtml(point.body)}</p></section>`)
+    .join("");
+  pages.push([`/guides/${slug}`, copy.title, copy.description, copy.heading, copy.lead, points]);
+}
 
 for (const [slug, copy] of Object.entries(alternatives)) {
   const rows = comparisonRows

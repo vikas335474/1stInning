@@ -151,6 +151,23 @@ export type AttendanceHistoryItem = {
   eventStatus: string;
 };
 
+export type RosterImportSummary = {
+  total: number;
+  valid: number;
+  duplicates: number;
+  willAdd: number;
+  recognizedHeaders: string[];
+  errors: { row: number; message: string }[];
+};
+
+export type RosterImportPreview = {
+  preview: RosterImportSummary & {
+    sample: { row: number; name: string; jerseyNumber: string | null; duplicate: boolean }[];
+  };
+};
+
+export type RosterImportResult = { imported: RosterImportSummary & { added: number } };
+
 export type Member = {
   id: string;
   userId: string;

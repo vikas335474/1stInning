@@ -30,9 +30,23 @@ A snapshot of the jobs a volunteer coach expects, what 1stInning covers today, a
 
 1stInning leads with a free plan that stays useful: unlimited roster, free RSVP, no ads, sport-specific labels, and attendance with a weekly summary. The roadmap below fills the jobs that happen around the session: messaging, push, volunteer slots, lineups, and dues.
 
+## Launch-readiness gaps (highest priority, before the pilot)
+
+These come from coach feedback on tools in the same space and block a confident pilot with 3–5 volunteer coaches. They tighten the existing core loop (create team → invite families → post the week → collect RSVP → mark attendance → send a note) rather than add new modules. Do these before roadmap step 2. None of them is a new feature area such as stats, lineups, registration, payments, or club administration.
+
+1. **Launch-trust basics and messaging.** One crisp homepage hero sentence that says who it is for and what it does. Surface the 3-team free limit before sign-up, including that archived teams do not count, and make switching between teams unambiguous. Keep the Help/Support, Privacy, and Terms pages (already live in the footer on every screen) clean, and add a simple "Report a problem" link in the footer and menu.
+
+2. **Make schedule updates hard to miss.** Show an "Updated / Changed" badge when an event's time, date, or location changes, with the old value beside the new one, on Team Home and the event view. Make sure a schedule change reliably fires a notice across in-app, email (when configured), and Web Push (when configured). Keep a short production checklist for turning on the email provider and the VAPID keys.
+
+3. **Bridge the unanswered families and low-friction joining.** On the "who has not responded" list, add a one-tap "Copy reminder message" that pre-fills the event details and a direct link so a coach can paste it into a text or chat app for families who ignore in-app notices. Set honest expectations in the helper copy. Audit the invite link → open on a phone browser → RSVP path so a parent can respond on a phone without installing the app.
+
+4. **Tighten the coach's daily view (Team Home).** Confirm Team Home shows, at a glance and without extra clicks, the next event, the RSVP summary counts, a direct attendance/next action, and the latest team note or announcement.
+
+5. **Real-device and pilot checklist.** Keep a short test script for the first-use flow on a real phone browser (incognito, app not installed) and for watching 3–5 volunteer coaches run the full core loop.
+
 ## Execution plan
 
-Build in this order. Each step should be usable on a phone before the next one starts. Do not start club billing, live scoring, or native store apps until the weekly coach workflow is complete.
+Build in this order after the launch-readiness gaps above. Each step should be usable on a phone before the next one starts. Do not start club billing, live scoring, or native store apps until the weekly coach workflow is complete.
 
 1. **Push notifications.** Done and live. A signed-in member opts in to browser push per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This was the largest gap families felt every week. It is turned on for the live site: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` are set in Cloudflare.
 

@@ -23,7 +23,7 @@ Also shipped from the nice-to-have list: roster CSV and attendance CSV.
 
 ## Next plan
 
-Player photos, roster contact details, and the site admin page are built. Push notifications are still not built.
+Player photos, roster contact details, the site admin page, and a sports-branded interface are built. Push notifications are still not built.
 
 | Item | Status | Plan |
 | --- | --- | --- |

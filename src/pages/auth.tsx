@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { BrandMark } from "@/components/brand";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError, type User } from "@/lib/api";
+import { HERO_ART } from "@/lib/sport-art";
 import { useSession } from "@/lib/session";
 
 function nextPath(params: URLSearchParams) {
@@ -279,10 +281,22 @@ function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-md">
-      <Card>
+    <div className="mx-auto grid max-w-4xl overflow-hidden rounded-3xl bg-card shadow-sm ring-1 ring-foreground/10 lg:grid-cols-2">
+      <div className="relative hidden min-h-[32rem] lg:block">
+        <img
+          src={HERO_ART}
+          alt="Coach and players on the sideline"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[oklch(0.2_0.04_150_/_0.8)] to-transparent" />
+        <p className="absolute right-6 bottom-6 left-6 text-sm text-white">
+          Roster, schedule, and RSVP for volunteer coaches. Free, with no ads.
+        </p>
+      </div>
+      <Card className="rounded-none py-6 shadow-none ring-0">
         <CardHeader>
-          <CardTitle>{title}</CardTitle>
+          <BrandMark className="mb-2 lg:hidden" />
+          <CardTitle className="text-xl">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">{children}</CardContent>

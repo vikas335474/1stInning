@@ -1,10 +1,12 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { BrandMark } from "@/components/brand";
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
-      {label}
+    <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-4 py-12 text-center">
+      <BrandMark className="animate-pulse" />
+      <p className="mt-3 text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -19,8 +21,9 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed px-4 py-10 text-center">
-      <h2 className="font-heading text-base font-medium">{title}</h2>
+    <div className="rounded-2xl border border-dashed bg-card px-4 py-12 text-center">
+      <BrandMark className="mx-auto" />
+      <h2 className="mt-3 font-heading text-base font-medium">{title}</h2>
       <p className="mt-2 text-sm text-muted-foreground">{body}</p>
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>

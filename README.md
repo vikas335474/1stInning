@@ -1,6 +1,6 @@
 # 1stInning
 
-Mobile-first team management for volunteer coaches, managers, and parents. This repository covers accounts, teams, roster, invites, schedule, RSVP, attendance, practical insights, team announcements, event comments, calendar export, in-app notices, CSV export, and an installable offline schedule.
+Mobile-first team management for volunteer coaches, managers, and parents. The public pages use a field-green brand, a diamond logo, and sport photographs. This repository covers accounts, teams, roster, invites, schedule, RSVP, attendance, practical insights, team announcements, event comments, calendar export, in-app notices, CSV export, and an installable offline schedule.
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 

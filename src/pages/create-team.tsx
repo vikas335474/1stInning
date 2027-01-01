@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api, ApiError, type Team } from "@/lib/api";
+import { sportArt } from "@/lib/sport-art";
 import { SPORT_OPTIONS } from "../../shared/sports";
 
 export function CreateTeamPage() {
@@ -44,7 +45,8 @@ export function CreateTeamPage() {
 
   return (
     <div className="mx-auto max-w-lg">
-      <Card>
+      <Card className="overflow-hidden pt-0">
+        <img src={sportArt(sport)} alt="" className="photo-banner h-36 w-full object-cover" />
         <CardHeader>
           <CardTitle>Create a team</CardTitle>
           <CardDescription>

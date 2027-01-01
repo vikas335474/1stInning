@@ -3,73 +3,117 @@ import { PromotionBanner } from "@/components/promotion-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { sportLinks } from "../../shared/marketing";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { HERO_ART, sportArt } from "@/lib/sport-art";
 import { useSession } from "@/lib/session";
+
+const features = [
+  {
+    title: "Unlimited roster",
+    body: "Add every player, photo, and guardian. Invite families with a link. No per-player fees.",
+  },
+  {
+    title: "Built for the sideline",
+    body: "Phone-first screens for coaches who check RSVP from the car park, then mark attendance after the session.",
+  },
+  {
+    title: "Any sport, same workflow",
+    body: "Soccer, cricket, basketball, hockey, and custom sports. The schedule uses the words that team already uses.",
+  },
+];
+
+const steps = [
+  { title: "Create the team", body: "Name the squad, pick the sport, and set the season." },
+  { title: "Add the roster", body: "Save a photo and a contact so families can be reached." },
+  { title: "Post the week", body: "Collect Yes, No, or Maybe, then mark who actually turned up." },
+];
 
 export function LandingPage() {
   const { user } = useSession();
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <PromotionBanner />
-      <section className="rounded-2xl bg-[oklch(0.32_0.06_150)] px-5 py-10 text-white sm:px-10 sm:py-14">
-        <p className="text-sm font-medium text-white/80">Free for volunteer coaches</p>
-        <h1 className="mt-3 max-w-xl font-heading text-3xl font-semibold tracking-tight sm:text-5xl">
-          Run the team without paying for RSVPs.
-        </h1>
-        <p className="mt-4 max-w-xl text-base text-white/85 sm:text-lg">
-          1stInning is team management for coaches, managers, and parents. Unlimited roster, no ads,
-          and a free plan that stays useful after the first week of the season.
-        </p>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Button size="lg" variant="secondary" nativeButton={false} render={<Link to={user ? "/teams/new" : "/sign-up"} />}>
-            Create free team
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            nativeButton={false}
-            className="border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"
-            render={<Link to="/sign-in" />}
-          >
-            Sign in
-          </Button>
+      <section className="relative overflow-hidden rounded-3xl">
+        <img
+          src={HERO_ART}
+          alt="A coach talking with young players on a grass pitch at sunset"
+          className="hero-photo absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[oklch(0.22_0.05_150_/_0.88)] via-[oklch(0.22_0.05_150_/_0.62)] to-[oklch(0.22_0.05_150_/_0.28)]" />
+        <div className="relative px-5 py-12 text-white sm:px-10 sm:py-16">
+          <p className="text-sm font-medium text-white/80">Free for volunteer coaches</p>
+          <h1 className="mt-3 max-w-xl font-heading text-3xl font-semibold tracking-tight sm:text-5xl">
+            Run the team without paying for RSVPs.
+          </h1>
+          <p className="mt-4 max-w-xl text-base text-white/90 sm:text-lg">
+            1stInning is team management for coaches, managers, and parents. Unlimited roster, no ads,
+            and a free plan that stays useful after the first week of the season.
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Button size="lg" variant="secondary" nativeButton={false} render={<Link to={user ? "/teams/new" : "/sign-up"} />}>
+              Create free team
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              nativeButton={false}
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              render={<Link to="/sign-in" />}
+            >
+              Sign in
+            </Button>
+          </div>
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Unlimited roster</CardTitle>
-            <CardDescription>Add every player and parent on the free plan.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground">
-            Invite families with a link. No per-player fees, and no ads on the free plan.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Built for the sideline</CardTitle>
-            <CardDescription>Phone-first screens for coaches who manage from the car park.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground">
-            Create a team, keep the roster current, and share invite links in a few taps.
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Any sport, same workflow</CardTitle>
-            <CardDescription>Soccer, cricket, basketball, hockey, and custom sports.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-muted-foreground">
-            Sport choice is stored with the team so later screens can say Match or Game, Training or Practice.
-          </CardContent>
-        </Card>
+        {features.map((feature) => (
+          <Card key={feature.title} className="shadow-sm">
+            <CardHeader>
+              <CardTitle>{feature.title}</CardTitle>
+              <CardDescription>{feature.body}</CardDescription>
+            </CardHeader>
+          </Card>
+        ))}
       </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="font-heading text-xl font-semibold">Pick the sport you coach</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Each sport page uses the same free roster, schedule, and RSVP.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {sportLinks.map(([id, label]) => (
+            <Link key={id} to={`/sports/${id}`} className="sport-card group overflow-hidden rounded-2xl ring-1 ring-foreground/10">
+              <div className="overflow-hidden">
+                <img src={sportArt(id)} alt="" className="photo-banner h-36 w-full object-cover" />
+              </div>
+              <div className="bg-card px-3 py-3">
+                <p className="font-medium">{label}</p>
+                <p className="text-sm text-muted-foreground">Open {label.toLowerCase()} teams</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 rounded-3xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-3 sm:p-6">
+        {steps.map((step, index) => (
+          <div key={step.title}>
+            <p className="text-sm font-medium text-primary">Step {index + 1}</p>
+            <h2 className="mt-1 font-heading text-lg font-semibold">{step.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{step.body}</p>
+          </div>
+        ))}
+      </section>
+
       <section className="space-y-3">
-        <h2 className="font-heading text-xl font-semibold">Compare and pick a sport</h2>
+        <h2 className="font-heading text-xl font-semibold">Compare the free plan</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          See how the free plan compares, then open the page for the sport you coach.
+          See how 1stInning compares when the job is roster, schedule, and a reply from families.
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <Link className="underline" to="/alternatives/teamsnap">
@@ -78,11 +122,6 @@ export function LandingPage() {
           <Link className="underline" to="/alternatives/spond">
             Spond alternative
           </Link>
-          {sportLinks.map(([id, label]) => (
-            <Link key={id} className="underline" to={`/sports/${id}`}>
-              {label}
-            </Link>
-          ))}
         </div>
       </section>
       <SiteFooter />

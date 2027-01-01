@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PromotionBanner } from "@/components/promotion-banner";
 import { api, ApiError, type Team } from "@/lib/api";
+import { sportArt, sportArtAlt } from "@/lib/sport-art";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
 export function TeamsPage() {
@@ -69,8 +70,13 @@ export function TeamsPage() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {teams.map((team) => (
-            <Link key={team.id} to={`/teams/${team.id}`}>
-              <Card className="h-full transition-colors hover:bg-muted/40">
+            <Link key={team.id} to={`/teams/${team.id}`} className="sport-card">
+              <Card className="h-full overflow-hidden pt-0 transition-transform hover:-translate-y-0.5">
+                <img
+                  src={sportArt(team.sport)}
+                  alt={sportArtAlt(team.sport, team.sportName)}
+                  className="photo-banner h-32 w-full object-cover"
+                />
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle>{team.name}</CardTitle>

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, ApiError, type Team } from "@/lib/api";
+import { sportArt, sportArtAlt } from "@/lib/sport-art";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 
 export function TeamLayout() {
@@ -51,6 +52,13 @@ export function TeamLayout() {
           This team is paused by the site owner. You can still view it, but changes are blocked.
         </p>
       ) : null}
+      <div className="overflow-hidden rounded-3xl ring-1 ring-foreground/10">
+        <img
+          src={sportArt(team.sport)}
+          alt={sportArtAlt(team.sport, team.sportName)}
+          className="photo-banner h-36 w-full object-cover sm:h-48"
+        />
+      </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
@@ -65,7 +73,7 @@ export function TeamLayout() {
         </div>
         <Badge variant="secondary">{roleLabel(team.role as TeamRole)}</Badge>
       </div>
-      <nav className="flex gap-2 overflow-x-auto pb-1">
+      <nav className="hidden gap-2 overflow-x-auto pb-1 sm:flex">
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}
@@ -119,51 +127,56 @@ export function TeamHomePage() {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Roster</CardTitle>
-          <CardDescription>Players, parents, and invite links.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/roster`} />}>Open roster</Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{team.labels.practicePlural} and {team.labels.matchPlural}</CardTitle>
-          <CardDescription>Upcoming dates, RSVP, and attendance for this team.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-muted-foreground">
-            This team uses “{team.labels.practice}” and “{team.labels.match}” labels for {team.sportName}.
-          </p>
-          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/schedule`} />}>
-            Open schedule
-          </Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Messages</CardTitle>
-          <CardDescription>Team announcements from coaches and owners.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/messages`} />}>
-            Open messages
-          </Button>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Insights</CardTitle>
-          <CardDescription>Attendance rates, playing-time stand-ins, and a weekly summary.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button nativeButton={false} render={<Link to={`/teams/${team.id}/insights`} />}>
-            Open insights
-          </Button>
-        </CardContent>
-      </Card>
+      <HomeTile
+        title="Roster"
+        body="Players, photos, parents, and invite links."
+        to={`/teams/${team.id}/roster`}
+        action="Open roster"
+      />
+      <HomeTile
+        title={`${team.labels.practicePlural} and ${team.labels.matchPlural}`}
+        body={`Upcoming dates, RSVP, and attendance. This team uses “${team.labels.practice}” and “${team.labels.match}”.`}
+        to={`/teams/${team.id}/schedule`}
+        action="Open schedule"
+      />
+      <HomeTile
+        title="Messages"
+        body="Team announcements from coaches and owners."
+        to={`/teams/${team.id}/messages`}
+        action="Open messages"
+      />
+      <HomeTile
+        title="Insights"
+        body="Attendance rates and a weekly summary for the squad."
+        to={`/teams/${team.id}/insights`}
+        action="Open insights"
+      />
     </div>
+  );
+}
+
+function HomeTile({
+  title,
+  body,
+  to,
+  action,
+}: {
+  title: string;
+  body: string;
+  to: string;
+  action: string;
+}) {
+  return (
+    <Card className="transition-transform hover:-translate-y-0.5">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{body}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button nativeButton={false} render={<Link to={to} />}>
+          {action}
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

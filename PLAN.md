@@ -8,7 +8,7 @@ This file is the working plan for the public site at [the1stinning.com](https://
 
 1stInning is a free, phone-first app for a volunteer coach. A coach can create a team, keep an unlimited roster, invite families, post the week, collect Yes / No / Maybe, mark attendance, and send a team note. There are no ads. One account can own up to 3 teams.
 
-The public site now includes a walkthrough at `/walkthrough` and questions at `/faq`. A signed-in coach also sees a short first-week guide on the teams page and on the team home.
+The public site now includes a walkthrough at `/walkthrough`, questions at `/faq`, a blog at `/blog`, and coach guides at `/guides`. A signed-in coach also sees a short first-week guide on the teams page, a Team Home landing with the next session and one direct next action, and can bring existing data in with a CSV roster import and an `.ics` calendar import.
 
 ## What 1stInning does and what is still to come
 
@@ -18,7 +18,7 @@ A snapshot of the jobs a volunteer coach expects, what 1stInning covers today, a
 | --- | --- |
 | Roster, schedule, RSVP, attendance | Yes, free, no roster cap |
 | Team messages | Announcements and event comments |
-| Push notifications | In-app notices and email today; browser push is step 1 below |
+| Push notifications | Live: opt-in browser push, with in-app notices and email as the fallback |
 | SMS reminders | Phone is stored. No SMS yet. |
 | Volunteer jobs | Not built yet (step 2) |
 | Lineups | Not built yet (step 3) |
@@ -34,9 +34,9 @@ A snapshot of the jobs a volunteer coach expects, what 1stInning covers today, a
 
 Build in this order. Each step should be usable on a phone before the next one starts. Do not start club billing, live scoring, or native store apps until the weekly coach workflow is complete.
 
-1. **Push notifications.** Done. A signed-in member opts in to browser push per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This was the largest gap families felt every week. Turn it on for the live site by setting `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`.
+1. **Push notifications.** Done and live. A signed-in member opts in to browser push per device from the Notices page. Announcements, new and cancelled events, and RSVP reminders send a push when a subscription exists. Email and in-app notices stay as the fallback. On iPhone, the person adds the app to the Home Screen first. This was the largest gap families felt every week. It is turned on for the live site: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` are set in Cloudflare.
 
-2. **Volunteer slots on an event.** The coach adds jobs such as snacks, driver, or scorebook. A parent claims one. The event page shows what is still open. This removes a separate group-chat thread.
+2. **Volunteer slots on an event.** Next up. The coach adds jobs such as snacks, driver, or scorebook. A parent claims one. The event page shows what is still open. This removes a separate group-chat thread.
 
 3. **Simple lineup.** After RSVP, the coach marks who is available and saves a starting lineup or batting order for that event. Families can view it. Keep it manual; do not build automated lineup recommendations yet.
 
@@ -57,7 +57,7 @@ Leave live scoring, video, and league websites out until a sport-specific audien
 Technical search work that is in place or shipping with this update:
 
 - Public pages have their own title, description, and canonical URL on `https://the1stinning.com`.
-- The sitemap lists the homepage, walkthrough, questions, feature pages, and sport pages.
+- The sitemap lists the homepage, walkthrough, questions, feature pages, sport pages, the blog, and the coach guides.
 - Public HTML is prerendered so a crawler can read the heading and the main text without running the app.
 - Structured data covers the app, the walkthrough steps, and the questions.
 - HTTP visits redirect to HTTPS.
@@ -66,7 +66,7 @@ Ranking still depends on work outside the code:
 
 - Add `the1stinning.com` in Google Search Console and submit `https://the1stinning.com/sitemap.xml`.
 - Keep public pages crawlable. Bot Fight Mode is on for the Cloudflare zone. Verified Google crawlers are normally allowed, but a challenge page would hide the site. If Search Console reports fetch errors, lower that protection for the public pages.
-- Publish useful pages over the season: one page per sport already exists. Next, write short pages for “free RSVP for coaches” and “attendance for volunteer coaches” only when they say something the walkthrough does not.
+- Publish useful pages over the season: one page per sport already exists, and the coach guides “free RSVP for coaches” and “attendance for volunteer coaches” are now written at `/guides`, alongside three blog posts at `/blog`. Keep adding a page only when it says something the walkthrough does not.
 - Earn links from real coaches, club newsletters, and local league pages. A new domain does not reach the top of Google from tags alone.
 
 ## Marketing for the widest reach
@@ -98,4 +98,4 @@ What not to do yet: app-store launch, influencer campaigns, club sales, and ads 
 - A new coach can open the walkthrough and create a team without asking what a screen is for.
 - Search Console shows the homepage, walkthrough, and sport pages as indexed.
 - A team posts an event and at least one family answers in the app.
-- The next build starts with push notifications, then volunteer slots.
+- With push notifications live, the next build starts with volunteer slots, then a simple lineup.

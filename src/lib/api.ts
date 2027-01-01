@@ -186,12 +186,26 @@ export type AttendanceHistoryItem = {
   eventStatus: string;
 };
 
+export type RosterImportField =
+  | "name"
+  | "jerseyNumber"
+  | "position"
+  | "email"
+  | "phone"
+  | "address"
+  | "guardianName"
+  | "guardianEmail"
+  | "guardianPhone"
+  | "notes";
+
 export type RosterImportSummary = {
   total: number;
   valid: number;
   duplicates: number;
   willAdd: number;
   recognizedHeaders: string[];
+  headers: string[];
+  mapping: (RosterImportField | null)[];
   errors: { row: number; message: string }[];
 };
 
@@ -202,6 +216,38 @@ export type RosterImportPreview = {
 };
 
 export type RosterImportResult = { imported: RosterImportSummary & { added: number } };
+
+export type ScheduleImportSummary = {
+  sources: number;
+  series: number;
+  singles: number;
+  totalEvents: number;
+  floating: number;
+  droppedRecurrence: number;
+  skipped: number;
+  fallbackTimeZone: string;
+  calendarName: string | null;
+};
+
+export type ScheduleImportSampleRow = {
+  kind: "series" | "single";
+  type: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  occurrences: number;
+  location: string | null;
+  recurrenceDropped: boolean;
+  floating: boolean;
+};
+
+export type ScheduleImportPreview = {
+  preview: ScheduleImportSummary & { tooMany: boolean; sample: ScheduleImportSampleRow[] };
+};
+
+export type ScheduleImportResult = {
+  imported: ScheduleImportSummary & { seriesCreated: number; eventsCreated: number };
+};
 
 export type Member = {
   id: string;

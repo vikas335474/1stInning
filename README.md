@@ -4,14 +4,16 @@ Mobile-first team management for volunteer coaches, managers, and parents. This 
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 
+Current phase status, what is still open, and the live-app notes are in [STATUS.md](STATUS.md).
+
 ## Stack
 
 - React, Vite, TypeScript, Tailwind, shadcn/ui
-- Hono API on Cloudflare Workers
-- Cloudflare D1 (SQLite) with Drizzle ORM
-- Sessions in D1, with KV used for auth rate limits
+- Hono API on Cloudflare Workers for local development
+- Cloudflare D1 (SQLite) with Drizzle ORM for local development
+- Sessions in D1 locally, with KV used for auth rate limits
 - Local development through Wrangler / the Cloudflare Vite plugin (no Cloudflare account required)
-- The published app serves the same API from `/api` and stores data in its Postgres database. Nested `/api/...` paths are rewritten to that API.
+- The published app serves the same API from `/api` and stores data in its Postgres database. Nested `/api/...` paths are rewritten to that API. The published app does not use the local D1 database or the demo seed.
 
 ## Run locally
 
@@ -111,6 +113,12 @@ To revoke a subscribe link, use **Revoke subscribe link** on the Schedule page. 
 | `npm run typecheck` | Typecheck the UI, Worker, and config |
 | `npm run build` | Production build of the SPA and Worker, then Postgres migrations when `DATABASE_URL` is set |
 | `npx tsx scripts/hosted-smoke.ts` | Exercise the published API path against a local Postgres fallback |
+
+## Published app
+
+The live app is private. Sign-up on that copy sends a confirmation email and does not print the link in a browser. If Resend rejects the send, sign-up returns an error and the account stays unconfirmed.
+
+The published database starts empty. Create an account, confirm it, then create a team. The local demo login does not exist on the published app.
 
 ## Current coverage
 

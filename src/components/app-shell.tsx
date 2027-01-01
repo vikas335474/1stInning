@@ -4,6 +4,7 @@ import { BrandLockup } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { trustLinks } from "../../shared/legal";
 
 export function AppShell() {
   const { user } = useSession();
@@ -175,6 +176,18 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} 1stInning</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
+            {trustLinks.map((link) => (
+              <Link key={link.path} className="underline hover:text-foreground" to={link.path}>
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

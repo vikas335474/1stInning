@@ -3,6 +3,19 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleHostedRequest } from "../worker/hosted.ts";
+import { features, guides, sports } from "../shared/marketing.ts";
+
+// A marketing path we prerender but that has no data behind it is a genuine
+// 404 (e.g. /sports/quidditch), not the SPA shell served with a 200.
+function isUnknownMarketingPath(pathname: string): boolean {
+  const sport = pathname.match(/^\/sports\/([^/]+)$/)?.[1];
+  if (sport) return !sports[sport];
+  const feature = pathname.match(/^\/features\/([^/]+)$/)?.[1];
+  if (feature) return !features[feature];
+  const guide = pathname.match(/^\/guides\/([^/]+)$/)?.[1];
+  if (guide) return !guides[guide];
+  return false;
+}
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(root, "..", "dist");
@@ -59,14 +72,31 @@ createServer((req, res) => {
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
     }
+    // Redirect trailing-slash URLs to the canonical no-trailing-slash form,
+    // matching internal links, canonical tags, and the sitemap.
+    if (url.pathname !== "/" && url.pathname.endsWith("/")) {
+      const target = url.pathname.replace(/\/+$/, "") + url.search;
+      res.statusCode = 308;
+      res.setHeader("location", target || "/");
+      res.end();
+      return;
+    }
     const requested = path.normalize(path.join(dist, url.pathname));
     const nested = path.join(requested, "index.html");
+    const servedFromFile =
+      (requested.startsWith(dist) && existsSync(requested) && statSync(requested).isFile()) ||
+      (nested.startsWith(dist) && existsSync(nested));
     const file =
       requested.startsWith(dist) && existsSync(requested) && statSync(requested).isFile()
         ? requested
         : nested.startsWith(dist) && existsSync(nested)
           ? nested
           : path.join(dist, "index.html");
+    // A real 404 for an unknown marketing page; the SPA shell still renders a
+    // "Page not found" screen for unknown in-app routes with a 200.
+    if (!servedFromFile && isUnknownMarketingPath(url.pathname)) {
+      res.statusCode = 404;
+    }
     res.setHeader("content-type", types[path.extname(file)] || "application/octet-stream");
     createReadStream(file).pipe(res);
   })().catch((error: unknown) => {

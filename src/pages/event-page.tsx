@@ -15,7 +15,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, type EventComment, type EventDetail, type Team } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  type CopyMode,
+  type CopyPreview,
+  type CopyResult,
+  type EventComment,
+  type EventDetail,
+  type Team,
+} from "@/lib/api";
 import { formatWhen, fromLocalInput, toLocalInput } from "@/lib/datetime";
 import { ATTENDANCE_STATUSES, eventTypeLabel, RSVP_STATUSES } from "../../shared/events";
 
@@ -40,6 +49,9 @@ export function EventPage() {
   const [playerNotes, setPlayerNotes] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copyPreview, setCopyPreview] = useState<CopyPreview["preview"] | null>(null);
+  const [copyUndo, setCopyUndo] = useState<CopyResult["undo"] | null>(null);
+  const [copyBusy, setCopyBusy] = useState(false);
   const [comments, setComments] = useState<EventComment[] | null>(null);
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
@@ -84,25 +96,62 @@ export function EventPage() {
     void load();
   }, [teamId, eventId]);
 
-  async function submitRsvp(status: string, playerId?: string) {
+  function displayedPlayerNote(playerId: string): string {
+    return playerNotes[playerId] ?? detail?.players.find((p) => p.playerId === playerId)?.rsvp?.note ?? "";
+  }
+
+  async function submitRsvp(status: string, playerId?: string, noteOverride?: string) {
     if (!teamId || !eventId) return;
     setPending(true);
     setError(null);
+    // Always send the note currently shown for this respondent so a status
+    // change never wipes a saved note, and an explicit save can clear it.
+    const noteValue = noteOverride ?? (playerId ? displayedPlayerNote(playerId) : note);
     try {
       const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/rsvp`, {
         method: "PUT",
-        body: JSON.stringify({
-          status,
-          note: playerId ? playerNotes[playerId] || undefined : note || undefined,
-          playerId,
-        }),
+        body: JSON.stringify({ status, note: noteValue, playerId }),
       });
       setDetail(data);
+      if (playerId) {
+        setPlayerNotes((current) => {
+          const next = { ...current };
+          delete next[playerId];
+          return next;
+        });
+      } else {
+        setNote(data.myRsvp?.note ?? "");
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save the RSVP.");
     } finally {
       setPending(false);
     }
+  }
+
+  async function saveSelfNote() {
+    const status = detail?.myRsvp?.status;
+    if (!status) {
+      setError("Choose Yes, No, or Maybe first, then save your note.");
+      return;
+    }
+    await submitRsvp(status);
+  }
+
+  async function savePlayerNote(playerId: string) {
+    const status = detail?.players.find((p) => p.playerId === playerId)?.rsvp?.status ?? null;
+    if (!status) {
+      setError("Set this player’s RSVP first, then save the note.");
+      return;
+    }
+    await submitRsvp(status, playerId);
+  }
+
+  const selfNoteDirty = (detail?.myRsvp?.note ?? "") !== note;
+
+  function playerNoteDirty(playerId: string): boolean {
+    return playerNotes[playerId] !== undefined &&
+      playerNotes[playerId] !== (detail?.players.find((p) => p.playerId === playerId)?.rsvp?.note ?? "");
   }
 
   async function saveEdit(submit: React.FormEvent) {
@@ -197,16 +246,69 @@ export function EventPage() {
     }
   }
 
-  async function copyFromRsvp() {
+  async function previewCopy(mode: CopyMode) {
     if (!teamId || !eventId) return;
+    setCopyBusy(true);
+    setError(null);
+    setNotice(null);
+    setCopyUndo(null);
+    try {
+      const data = await api<CopyPreview>(`/api/teams/${teamId}/events/${eventId}/attendance/copy-rsvp`, {
+        method: "POST",
+        body: JSON.stringify({ mode, preview: true }),
+      });
+      setCopyPreview(data.preview);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not preview the copy.");
+    } finally {
+      setCopyBusy(false);
+    }
+  }
+
+  async function applyCopy(mode: CopyMode) {
+    if (!teamId || !eventId) return;
+    setCopyBusy(true);
+    setError(null);
     try {
       const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/attendance/copy-rsvp`, {
         method: "POST",
+        body: JSON.stringify({ mode }),
       });
       setDetail(data);
-      setNotice("Copied Yes as present and No as absent. Maybe and no-response stayed unmarked.");
+      setCopyPreview(null);
+      const result = data.copy;
+      setCopyUndo(result && result.undo.length > 0 ? result.undo : null);
+      const added = result?.added ?? 0;
+      const changed = result?.changed ?? 0;
+      const kept = result?.keptManual ?? 0;
+      setNotice(
+        mode === "overwrite"
+          ? `Filled ${added} and replaced ${changed} mark${changed === 1 ? "" : "s"} from RSVPs. Maybe and no-response stayed unmarked.`
+          : `Filled ${added} unmarked player${added === 1 ? "" : "s"} from RSVPs${kept > 0 ? `, kept ${kept} manual mark${kept === 1 ? "" : "s"}` : ""}. Maybe and no-response stayed unmarked.`,
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not copy attendance from RSVPs.");
+    } finally {
+      setCopyBusy(false);
+    }
+  }
+
+  async function undoCopy() {
+    if (!teamId || !eventId || !copyUndo) return;
+    setCopyBusy(true);
+    setError(null);
+    try {
+      const data = await api<EventDetail>(`/api/teams/${teamId}/events/${eventId}/attendance`, {
+        method: "PUT",
+        body: JSON.stringify({ marks: copyUndo }),
+      });
+      setDetail(data);
+      setCopyUndo(null);
+      setNotice("Reverted the last copy. Earlier marks are back.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not undo the copy.");
+    } finally {
+      setCopyBusy(false);
     }
   }
 
@@ -218,6 +320,9 @@ export function EventPage() {
   }
 
   const cancelled = detail.event.status === "cancelled";
+  const started =
+    Boolean(detail.event.startsAt) && Date.parse(detail.event.startsAt as string) <= Date.now();
+  const draftSession = !cancelled && !started;
 
   return (
     <div className="space-y-5">
@@ -382,7 +487,10 @@ export function EventPage() {
         <CardHeader>
           <CardTitle>RSVP</CardTitle>
           <CardDescription>
-            Yes {detail.event.counts.yes} · No {detail.event.counts.no} · Maybe {detail.event.counts.maybe}
+            {detail.event.playerCounts.yes} of {detail.event.rosterSize} player
+            {detail.event.rosterSize === 1 ? "" : "s"} available · {detail.event.playersNoReply} no reply.
+            Staff: Yes {detail.event.staffCounts.yes} · No {detail.event.staffCounts.no} · Maybe{" "}
+            {detail.event.staffCounts.maybe}.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -406,6 +514,18 @@ export function EventPage() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Optional note, such as arriving late"
               />
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={pending || !selfNoteDirty} onClick={() => void saveSelfNote()}>
+                  Save note
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {!detail.myRsvp?.status
+                    ? "Pick Yes, No, or Maybe to save a note."
+                    : selfNoteDirty
+                      ? "Unsaved note"
+                      : "Note saved"}
+                </span>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">RSVP is closed because this date was cancelled.</p>
@@ -417,7 +537,7 @@ export function EventPage() {
                 .map((player) => (
               <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
                 <p className="text-sm font-medium">
-                  {player.canRsvp ? `RSVP for ${player.playerName}` : `Record RSVP for ${player.playerName}`}
+                  {player.canRsvp ? `RSVP for ${player.playerLabel}` : `Record RSVP for ${player.playerLabel}`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {RSVP_STATUSES.map((status) => (
@@ -439,6 +559,23 @@ export function EventPage() {
                   }
                   placeholder="Optional note for this player"
                 />
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !player.rsvp?.status || !playerNoteDirty(player.playerId)}
+                    onClick={() => void savePlayerNote(player.playerId)}
+                  >
+                    Save note
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    {!player.rsvp?.status
+                      ? "Set an RSVP to save a note."
+                      : playerNoteDirty(player.playerId)
+                        ? "Unsaved note"
+                        : "Note saved"}
+                  </span>
+                </div>
               </div>
                 ))
             : null}
@@ -458,7 +595,7 @@ export function EventPage() {
               <>
                 {detail.unanswered.players.map((player) => (
                   <p key={player.id} className="text-sm">
-                    {player.name} · player
+                    {player.label} · player
                   </p>
                 ))}
                 {detail.unanswered.members.map((member) => (
@@ -489,7 +626,7 @@ export function EventPage() {
             detail.players.map((player) => (
               <div key={player.playerId} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
                 <div>
-                  <p className="font-medium">{player.playerName}</p>
+                  <p className="font-medium">{player.playerLabel}</p>
                   {player.rsvp?.note ? (
                     <p className="text-xs text-muted-foreground">{player.rsvp.note}</p>
                   ) : null}
@@ -508,23 +645,75 @@ export function EventPage() {
           <CardHeader>
             <CardTitle>Attendance</CardTitle>
             <CardDescription>
-              Mark Present, Absent, Late, or Excused. Copy from RSVP marks Yes as present and No as absent.
+              Mark Present, Absent, Late, or Excused. Copy from RSVP fills unmarked players only (Yes as
+              present, No as absent) and never overwrites a manual mark unless you confirm it.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            {draftSession ? (
+              <Alert>
+                <AlertTitle>This session hasn’t started yet</AlertTitle>
+                <AlertDescription>
+                  Marks you make now are a draft. They stay separate and don’t count toward rates, rankings,
+                  or exports until {formatWhen(detail.event.startsAt)}.
+                </AlertDescription>
+              </Alert>
+            ) : null}
             {notice ? (
               <Alert>
                 <AlertTitle>Attendance updated</AlertTitle>
-                <AlertDescription>{notice}</AlertDescription>
+                <AlertDescription className="flex flex-wrap items-center gap-2">
+                  <span>{notice}</span>
+                  {copyUndo ? (
+                    <Button size="sm" variant="outline" disabled={copyBusy} onClick={() => void undoCopy()}>
+                      Undo copy
+                    </Button>
+                  ) : null}
+                </AlertDescription>
               </Alert>
             ) : null}
-            <Button variant="outline" onClick={() => void copyFromRsvp()}>
-              Copy from RSVP
-            </Button>
+            {copyPreview ? (
+              <Alert>
+                <AlertTitle>Preview copy from RSVP</AlertTitle>
+                <AlertDescription className="space-y-2">
+                  <p>
+                    {copyPreview.willAdd} unmarked player{copyPreview.willAdd === 1 ? "" : "s"} would be filled.
+                    {copyPreview.willKeepManual > 0
+                      ? ` ${copyPreview.willKeepManual} existing manual mark${copyPreview.willKeepManual === 1 ? "" : "s"} would be kept.`
+                      : ""}
+                    {copyPreview.mode === "overwrite" && copyPreview.willChange > 0
+                      ? ` ${copyPreview.willChange} existing mark${copyPreview.willChange === 1 ? "" : "s"} would be replaced.`
+                      : ""}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      disabled={copyBusy}
+                      onClick={() => void applyCopy(copyPreview.mode)}
+                    >
+                      {copyPreview.mode === "overwrite"
+                        ? `Replace and fill (${copyPreview.willAdd + copyPreview.willChange})`
+                        : `Fill unmarked (${copyPreview.willAdd})`}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={copyBusy} onClick={() => setCopyPreview(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={copyBusy} onClick={() => void previewCopy("fill")}>
+                Copy from RSVP (fill unmarked)
+              </Button>
+              <Button variant="ghost" disabled={copyBusy} onClick={() => void previewCopy("overwrite")}>
+                Overwrite from RSVP…
+              </Button>
+            </div>
             {detail.players.map((player) => (
               <div key={player.playerId} className="space-y-2 rounded-lg border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium">{player.playerName}</p>
+                  <p className="font-medium">{player.playerLabel}</p>
                   <Badge variant="outline">
                     {player.attendance ? attendanceLabel(player.attendance) : "Unmarked"}
                   </Badge>

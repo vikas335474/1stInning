@@ -229,7 +229,9 @@ export function SchedulePage() {
                   </div>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  Yes {event.counts.yes} · No {event.counts.no} · Maybe {event.counts.maybe}
+                  {event.playerCounts.yes} of {event.rosterSize} player
+                  {event.rosterSize === 1 ? "" : "s"} available · {event.playersNoReply} no reply · staff Yes{" "}
+                  {event.staffCounts.yes}
                 </CardContent>
               </Card>
             </Link>

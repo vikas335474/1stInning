@@ -30,5 +30,9 @@ export const hostedMigrations = [
   {
     "name": "0008_push_subscriptions.sql",
     "sql": "CREATE TABLE push_subscriptions (\n  id TEXT PRIMARY KEY NOT NULL,\n  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n  endpoint TEXT NOT NULL,\n  p256dh TEXT NOT NULL,\n  auth TEXT NOT NULL,\n  user_agent TEXT,\n  created_at TEXT NOT NULL,\n  updated_at TEXT NOT NULL\n);\nCREATE UNIQUE INDEX push_subscriptions_endpoint_idx ON push_subscriptions (endpoint);\nCREATE INDEX push_subscriptions_user_id_idx ON push_subscriptions (user_id);\n\nINSERT OR IGNORE INTO feature_flags (id, key, enabled, description, created_at, updated_at) VALUES\n  ('flag_push', 'push', 1, 'Web Push notifications for announcements, events, and RSVP reminders', '2027-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z');\n"
+  },
+  {
+    "name": "0009_attendance_audit.sql",
+    "sql": "ALTER TABLE attendance ADD COLUMN marked_by TEXT REFERENCES users(id);\n"
   }
 ] as const;

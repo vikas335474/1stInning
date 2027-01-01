@@ -7,6 +7,7 @@ import { membershipCanManage } from "../lib/access";
 import { toCsv } from "../lib/csv";
 import { requireMember } from "../lib/member";
 import { getSessionUser } from "../lib/session";
+import { isEligibleSession } from "../lib/time";
 
 type AppEnv = { Bindings: Env; Variables: { user: PublicUser | null } };
 
@@ -75,17 +76,41 @@ exportRoutes.get("/:teamId/export/attendance.csv", async (c) => {
   const rows = await db
     .select({
       playerName: players.name,
+      jerseyNumber: players.jerseyNumber,
       eventTitle: events.title,
       startsAt: events.startsAt,
+      eventStatus: events.status,
       status: attendance.status,
     })
     .from(attendance)
     .innerJoin(players, eq(players.id, attendance.playerId))
     .innerJoin(events, eq(events.id, attendance.eventId))
     .where(and(eq(attendance.teamId, access.team.id), eq(events.teamId, access.team.id)));
+  const now = Date.now();
+  // Keep future/cancelled marks in the file but flag them so they are never
+  // mistaken for completed attendance. Completed rows sort first.
+  function sessionState(row: (typeof rows)[number]): "completed" | "upcoming" | "cancelled" {
+    if (row.eventStatus === "cancelled") return "cancelled";
+    return isEligibleSession({ status: row.eventStatus, startsAt: row.startsAt }, now)
+      ? "completed"
+      : "upcoming";
+  }
+  rows.sort((a, b) => {
+    const order = { completed: 0, upcoming: 1, cancelled: 2 } as const;
+    const byState = order[sessionState(a)] - order[sessionState(b)];
+    if (byState !== 0) return byState;
+    return String(a.startsAt).localeCompare(String(b.startsAt));
+  });
   const csv = toCsv(
-    ["player", "event", "starts_at", "status"],
-    rows.map((row) => [row.playerName, row.eventTitle, row.startsAt, row.status]),
+    ["player", "jersey_number", "event", "starts_at", "session_state", "status"],
+    rows.map((row) => [
+      row.playerName,
+      row.jerseyNumber,
+      row.eventTitle,
+      row.startsAt,
+      sessionState(row),
+      row.status,
+    ]),
   );
   return csvResponse(
     `${access.team.name.replaceAll(/[^a-z0-9]+/gi, "-").toLowerCase()}-attendance.csv`,

@@ -13,6 +13,7 @@ import { AdminPage } from "@/pages/admin";
 import { FaqPage } from "@/pages/faq";
 import { FeaturePage, GuidePage, SportPage } from "@/pages/marketing";
 import { BlogIndexPage, BlogPostPage } from "@/pages/blog";
+import { PrivacyPage, SupportPage, TermsPage } from "@/pages/legal";
 import { WalkthroughPage } from "@/pages/walkthrough";
 import { MessagesPage } from "@/pages/messages";
 import { NotificationsPage } from "@/pages/notifications";
@@ -38,6 +39,9 @@ export default function App() {
             <Route path="/invite/:token" element={<InvitePage />} />
             <Route path="/walkthrough" element={<WalkthroughPage />} />
             <Route path="/faq" element={<FaqPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/support" element={<SupportPage />} />
             <Route path="/features/:slug" element={<FeaturePage />} />
             <Route path="/guides/:slug" element={<GuidePage />} />
             <Route path="/blog" element={<BlogIndexPage />} />

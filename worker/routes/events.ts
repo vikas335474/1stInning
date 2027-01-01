@@ -10,6 +10,7 @@ import {
   selfRespondentKey,
 } from "../../shared/events";
 import { sportLabels } from "../../shared/sports";
+import { playerLabels } from "../../shared/players";
 import {
   attendance,
   eventSeries,
@@ -59,11 +60,29 @@ async function requireMember(c: { env: Env; get: (key: "user") => PublicUser | n
   return { user, team, membership };
 }
 
+type Tally = { yes: number; no: number; maybe: number };
+type SplitCounts = { players: Tally; staff: Tally };
+
+function emptySplit(): SplitCounts {
+  return { players: { yes: 0, no: 0, maybe: 0 }, staff: { yes: 0, no: 0, maybe: 0 } };
+}
+
 function serializeEvent(
   event: typeof events.$inferSelect,
   sport: string,
-  counts?: { yes: number; no: number; maybe: number },
+  split?: SplitCounts,
+  rosterSize = 0,
 ) {
+  const counts = split ?? emptySplit();
+  // Players and staff are tallied separately so "available players" reads
+  // correctly and a member who is also a player (or two guardians of one
+  // player) cannot inflate the player headcount.
+  const total = {
+    yes: counts.players.yes + counts.staff.yes,
+    no: counts.players.no + counts.staff.no,
+    maybe: counts.players.maybe + counts.staff.maybe,
+  };
+  const playersAnswered = counts.players.yes + counts.players.no + counts.players.maybe;
   return {
     id: event.id,
     teamId: event.teamId,
@@ -79,7 +98,11 @@ function serializeEvent(
     occurrenceIndex: event.occurrenceIndex,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
-    counts: counts ?? { yes: 0, no: 0, maybe: 0 },
+    counts: total,
+    playerCounts: counts.players,
+    staffCounts: counts.staff,
+    rosterSize,
+    playersNoReply: Math.max(rosterSize - playersAnswered, 0),
   };
 }
 
@@ -93,10 +116,9 @@ async function loadEvent(env: Env, teamId: string, eventId: string) {
 }
 
 async function rsvpCounts(env: Env, eventIds: string[]) {
-  const empty = { yes: 0, no: 0, maybe: 0 };
-  const map = new Map<string, { yes: number; no: number; maybe: number }>();
+  const map = new Map<string, SplitCounts>();
   for (const id of eventIds) {
-    map.set(id, { ...empty });
+    map.set(id, emptySplit());
   }
   if (eventIds.length === 0) {
     return map;
@@ -107,7 +129,12 @@ async function rsvpCounts(env: Env, eventIds: string[]) {
     if (!row.eventId || !row.status || !isRsvpStatus(row.status)) continue;
     const counts = map.get(row.eventId);
     if (!counts) continue;
-    counts[row.status] += 1;
+    // A player RSVP (respondent key "player:<id>") counts toward the player
+    // headcount; a member's own RSVP ("user:<id>") counts as staff. The unique
+    // (event, respondent) index means one row per player, so two guardians of
+    // the same player cannot double-count.
+    const bucket = row.respondentKey?.startsWith("player:") ? counts.players : counts.staff;
+    bucket[row.status] += 1;
   }
   return map;
 }
@@ -127,6 +154,7 @@ eventRoutes.get("/:teamId/events", async (c) => {
         .from(events)
         .where(and(eq(events.teamId, access.team.id), gte(events.startsAt, cutoff)));
   rows.sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
+  const rosterSize = (await db.select().from(players).where(eq(players.teamId, access.team.id))).length;
   const counts = await rsvpCounts(
     c.env,
     rows.map((row) => row.id),
@@ -142,7 +170,7 @@ eventRoutes.get("/:teamId/events", async (c) => {
       ),
     );
   return c.json({
-    events: rows.map((row) => serializeEvent(row, access.team.sport, counts.get(row.id))),
+    events: rows.map((row) => serializeEvent(row, access.team.sport, counts.get(row.id), rosterSize)),
     canManage: membershipCanManage(access.membership),
     labels: sportLabels(access.team.sport),
     notices: reminderRows.map((row) => ({
@@ -295,15 +323,17 @@ async function eventDetail(
     .select()
     .from(playerGuardians)
     .where(eq(playerGuardians.teamId, access.team.id));
-  const counts = (await rsvpCounts(env, [event.id])).get(event.id);
+  const split = (await rsvpCounts(env, [event.id])).get(event.id);
   const linked = await linkedPlayerIds(env, access.team.id, access.user.id);
   const mySelf = rsvpRows.find((row) => row.respondentKey === selfRespondentKey(access.user.id));
+  const playerLabelMap = playerLabels(roster);
   const playerRsvps = roster.map((player) => {
     const rsvp = rsvpRows.find((row) => row.respondentKey === playerRespondentKey(player.id));
     const mark = attendanceRows.find((row) => row.playerId === player.id);
     return {
       playerId: player.id,
       playerName: player.name,
+      playerLabel: playerLabelMap.get(player.id) ?? player.name,
       jerseyNumber: player.jerseyNumber,
       rsvp: rsvp
         ? { status: rsvp.status, note: rsvp.note, userId: rsvp.userId, updatedAt: rsvp.updatedAt }
@@ -320,7 +350,7 @@ async function eventDetail(
   );
   const unansweredPlayers = roster
     .filter((player) => !respondedPlayerIds.has(player.id))
-    .map((player) => ({ id: player.id, name: player.name }));
+    .map((player) => ({ id: player.id, name: player.name, label: playerLabelMap.get(player.id) ?? player.name }));
   const unansweredMembers = members
     .filter((member) => !respondedUserIds.has(member.userId))
     .map((member) => ({ userId: member.userId, name: member.name, role: member.role }));
@@ -336,7 +366,7 @@ async function eventDetail(
     );
 
   return {
-    event: serializeEvent(event, access.team.sport, counts),
+    event: serializeEvent(event, access.team.sport, split, roster.length),
     canManage: access.membership.role === "owner" || access.membership.role === "coach",
     myRsvp: mySelf ? { status: mySelf.status, note: mySelf.note } : null,
     linkedPlayerIds: linked,
@@ -498,7 +528,10 @@ async function upsertRsvp(
         userId: input.userId,
         playerId: input.playerId,
         status: input.status,
-        note: input.note ?? existing.note,
+        // Set the note to exactly what was sent so a coach or family can also
+        // clear it. The client always sends the note currently shown for this
+        // respondent, so a status-only change does not wipe an existing note.
+        note: input.note,
         updatedAt: timestamp,
       })
       .where(and(eq(rsvps.id, existing.id), eq(rsvps.teamId, input.teamId)));
@@ -809,7 +842,7 @@ eventRoutes.put("/:teamId/events/:eventId/attendance", async (c) => {
     if (existing) {
       await db
         .update(attendance)
-        .set({ status: mark.status, updatedAt: timestamp })
+        .set({ status: mark.status, markedBy: access.user.id, updatedAt: timestamp })
         .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
     } else {
       await db.insert(attendance).values({
@@ -818,6 +851,7 @@ eventRoutes.put("/:teamId/events/:eventId/attendance", async (c) => {
         eventId: event.id,
         playerId,
         status: mark.status,
+        markedBy: access.user.id,
         createdAt: timestamp,
         updatedAt: timestamp,
       });
@@ -839,40 +873,72 @@ eventRoutes.post("/:teamId/events/:eventId/attendance/copy-rsvp", async (c) => {
   if (!event) {
     return c.json({ error: "Event not found." }, 404);
   }
+  const body = await readJson(c.req.raw).catch(() => ({}) as Record<string, unknown>);
+  const mode = body.mode === "overwrite" ? "overwrite" : "fill";
+  const preview = body.preview === true;
   const db = drizzle(c.env.DB);
   const roster = await db.select().from(players).where(eq(players.teamId, access.team.id));
   const rsvpRows = await db.select().from(rsvps).where(eq(rsvps.eventId, event.id));
-  const timestamp = nowIso();
+  const attendanceRows = await db.select().from(attendance).where(eq(attendance.eventId, event.id));
+  const existingByPlayer = new Map(attendanceRows.map((row) => [row.playerId, row]));
+
+  // Build a plan. "fill" only sets players who have no mark yet, so manual
+  // corrections are never silently overwritten. "overwrite" also replaces
+  // existing marks that differ, and keeps an undo snapshot.
+  const plan: { playerId: string; status: string; previousStatus: string | null }[] = [];
+  let willAdd = 0;
+  let willChange = 0;
+  let willKeepManual = 0;
   for (const player of roster) {
     const rsvp = rsvpRows.find((row) => row.respondentKey === playerRespondentKey(player.id));
     if (!rsvp || (rsvp.status !== "yes" && rsvp.status !== "no")) {
       continue;
     }
     const status = rsvp.status === "yes" ? "present" : "absent";
-    const existing = await db
-      .select()
-      .from(attendance)
-      .where(and(eq(attendance.eventId, event.id), eq(attendance.playerId, player.id)))
-      .get();
+    const existing = existingByPlayer.get(player.id);
+    if (!existing || !existing.status) {
+      willAdd += 1;
+      plan.push({ playerId: player.id, status, previousStatus: null });
+    } else if (existing.status === status) {
+      // Already matches the RSVP; nothing to do.
+      continue;
+    } else if (mode === "overwrite") {
+      willChange += 1;
+      plan.push({ playerId: player.id, status, previousStatus: existing.status });
+    } else {
+      willKeepManual += 1;
+    }
+  }
+
+  if (preview) {
+    return c.json({ preview: { mode, willAdd, willChange, willKeepManual } });
+  }
+
+  const timestamp = nowIso();
+  const undo: { playerId: string; status: string | null }[] = [];
+  for (const item of plan) {
+    undo.push({ playerId: item.playerId, status: item.previousStatus });
+    const existing = existingByPlayer.get(item.playerId);
     if (existing) {
       await db
         .update(attendance)
-        .set({ status, updatedAt: timestamp })
+        .set({ status: item.status, markedBy: access.user.id, updatedAt: timestamp })
         .where(and(eq(attendance.id, existing.id), eq(attendance.teamId, access.team.id)));
     } else {
       await db.insert(attendance).values({
         id: newId(),
         teamId: access.team.id,
         eventId: event.id,
-        playerId: player.id,
-        status,
+        playerId: item.playerId,
+        status: item.status,
+        markedBy: access.user.id,
         createdAt: timestamp,
         updatedAt: timestamp,
       });
     }
   }
   const detail = await eventDetail(c.env, access, event.id);
-  return c.json(detail);
+  return c.json({ ...detail, copy: { mode, added: willAdd, changed: willChange, keptManual: willKeepManual, undo } });
 });
 
 eventRoutes.get("/:teamId/players/:playerId/attendance", async (c) => {

@@ -4,7 +4,7 @@ Mobile-first team management for volunteer coaches, managers, and parents. The p
 
 Free plan: unlimited roster, unlimited events, ad-free, up to 3 owned teams per account.
 
-Current phase status and the live-app notes are in [STATUS.md](STATUS.md). The competitor gaps, the build order, and the marketing plan are in [PLAN.md](PLAN.md). The Cloudflare and `the1stinning.com` move is in [CLOUDFLARE.md](CLOUDFLARE.md). Public visitors can follow the walkthrough at `/walkthrough` and the questions at `/faq`.
+Current phase status and the live-app notes are in [STATUS.md](STATUS.md). The competitor gaps, the build order, and the marketing plan are in [PLAN.md](PLAN.md). The Cloudflare and `the1stinning.com` move is in [CLOUDFLARE.md](CLOUDFLARE.md). Public visitors can follow the walkthrough at `/walkthrough` and the questions at `/faq`. Privacy, terms, and support pages are published at `/privacy`, `/terms`, and `/support`, and are linked from the footer on every screen.
 
 ## Stack
 
@@ -62,7 +62,7 @@ If `RESEND_API_KEY` is set in `.dev.vars`, the app will try Resend and still kee
 3. Coaches and owners can add a one-off event or a weekly series. A series needs an end date or an occurrence count (up to 52). Each date is stored separately so people can RSVP per occurrence.
 4. Open an event to RSVP Yes / No / Maybe with an optional note. Parents RSVP for themselves. If a parent is linked to a player, they can also RSVP for that player from the same page.
 5. Coaches can see who has not responded and use **Remind people who have not responded**. If email cannot be sent, the reminder is stored and shown as an in-app notice on the team schedule and event page.
-6. Coaches mark attendance as Present, Absent, Late, or Excused. **Copy from RSVP** marks Yes as present and No as absent, and leaves Maybe and no-response unmarked.
+6. Coaches mark attendance as Present, Absent, Late, or Excused. **Copy from RSVP** marks Yes as present and No as absent, and leaves Maybe and no-response unmarked. By default it only fills players who have no mark yet, so manual corrections are kept; it shows a preview of how many rows change first, and overwriting existing marks is a separate confirmed action with an Undo. Marks on sessions that have not started yet are drafts and do not count toward rates, rankings, or exports until the session's start time passes.
 7. Open a player from the roster and choose **Attendance** to see that player’s history.
 
 Editing a single occurrence updates that date only. For a weekly series, coaches can also update the title, type, location, and notes for that date and later dates. Start and end times stay per occurrence. Cancelling a date cancels that occurrence only; later dates in the series stay scheduled.

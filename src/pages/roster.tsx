@@ -26,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, downloadFile, type Member, type Player, type Team } from "@/lib/api";
 import { fileToAvatar } from "@/lib/photo";
 import { roleLabel, type TeamRole } from "../../shared/roles";
+import { playerLabels } from "../../shared/players";
 
 type TeamContext = { team: Team; canManage: boolean };
 
@@ -60,6 +61,7 @@ export function RosterPage() {
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [confirmInvite, setConfirmInvite] = useState(false);
 
   async function load() {
     if (!teamId) return;
@@ -171,8 +173,18 @@ export function RosterPage() {
     }
   }
 
-  async function createInvite(event: React.FormEvent) {
+  function onInviteSubmit(event: React.FormEvent) {
     event.preventDefault();
+    // When the invite is linked to a player, confirm the selected player first
+    // so a same-name player is never invited by mistake.
+    if (invitePlayerId) {
+      setConfirmInvite(true);
+      return;
+    }
+    void doCreateInvite();
+  }
+
+  async function doCreateInvite() {
     if (!teamId) return;
     setPending(true);
     setInviteUrl(null);
@@ -193,6 +205,7 @@ export function RosterPage() {
       setError(err instanceof ApiError ? err.message : "Could not create the invite.");
     } finally {
       setPending(false);
+      setConfirmInvite(false);
     }
   }
 
@@ -202,6 +215,9 @@ export function RosterPage() {
   if (!players) {
     return <LoadingState label="Loading roster…" />;
   }
+
+  const labelMap = playerLabels(players);
+  const invitePlayerLabel = invitePlayerId ? labelMap.get(invitePlayerId) ?? "this player" : "this player";
 
   return (
     <div className="space-y-5">
@@ -257,8 +273,9 @@ export function RosterPage() {
                     )}
                     <div>
                     <CardTitle>
-                      {player.jerseyNumber ? `#${player.jerseyNumber} ` : ""}
-                      {player.name}
+                      {player.jerseyNumber
+                        ? `#${player.jerseyNumber} ${player.name}`
+                        : labelMap.get(player.id) ?? player.name}
                     </CardTitle>
                     <CardDescription>{player.position || "No position set"}</CardDescription>
                     </div>
@@ -351,13 +368,13 @@ export function RosterPage() {
                 <Select value={linkPlayerId} onValueChange={(value) => setLinkPlayerId(String(value ?? ""))}>
                   <SelectTrigger className="w-full">
                     <SelectValue>
-                      {(value) => players.find((player) => player.id === value)?.name ?? "Choose a player"}
+                      {(value) => (value ? labelMap.get(String(value)) ?? "Choose a player" : "Choose a player")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {players.map((player) => (
                       <SelectItem key={player.id} value={player.id}>
-                        {player.name}
+                        {labelMap.get(player.id) ?? player.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -401,7 +418,7 @@ export function RosterPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form className="space-y-3" onSubmit={(event) => void createInvite(event)}>
+            <form className="space-y-3" onSubmit={onInviteSubmit}>
               <div className="space-y-2">
                 <Label>Role</Label>
                 <Select value={inviteRole} onValueChange={(value) => setInviteRole(String(value ?? "parent"))}>
@@ -444,7 +461,7 @@ export function RosterPage() {
                       <SelectValue>
                         {(value) =>
                           value && value !== "none"
-                            ? players.find((player) => player.id === value)?.name ?? "Player"
+                            ? labelMap.get(String(value)) ?? "Player"
                             : "No player link"
                         }
                       </SelectValue>
@@ -453,7 +470,7 @@ export function RosterPage() {
                       <SelectItem value="none">No player link</SelectItem>
                       {players.map((player) => (
                         <SelectItem key={player.id} value={player.id}>
-                          {player.name}
+                          {labelMap.get(player.id) ?? player.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -480,6 +497,27 @@ export function RosterPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <Dialog open={confirmInvite} onOpenChange={setConfirmInvite}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm the player</DialogTitle>
+            <DialogDescription>
+              This {inviteRole === "coach" ? "coach" : inviteRole} invite will be linked to{" "}
+              <strong>{invitePlayerLabel}</strong>
+              {inviteEmail ? ` and emailed to ${inviteEmail}` : ""}. Is that the right player?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setConfirmInvite(false)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button onClick={() => void doCreateInvite()} disabled={pending}>
+              {pending ? "Creating invite…" : "Create invite"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>

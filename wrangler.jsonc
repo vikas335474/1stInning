@@ -27,7 +27,7 @@
     }
   ],
   "vars": {
-    "ENVIRONMENT": "production"
+    "ENVIRONMENT": "production",
     "APP_ORIGIN": "https://the1stinning.com"
   }
 }

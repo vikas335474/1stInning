@@ -9,6 +9,7 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  
   "d1_databases": [
     {
       "binding": "DB",
@@ -30,4 +31,12 @@
     "ENVIRONMENT": "production",
     "APP_ORIGIN": "https://the1stinning.com"
   }
+  {
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  }
+}
 }

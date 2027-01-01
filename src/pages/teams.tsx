@@ -39,9 +39,11 @@ export function TeamsPage() {
     return <LoadingState label="Loading your teams…" />;
   }
 
+  const activeTeams = teams.filter((team) => !team.archivedAt);
+  const archivedTeams = teams.filter((team) => team.archivedAt);
   const atLimit = (usage?.ownedTeams ?? 0) >= (usage?.freeTeamLimit ?? 3);
-  const managedTeam = teams.find((team) => canManageRoster(team.role as TeamRole));
-  const showGuide = teams.length === 0 || Boolean(managedTeam);
+  const managedTeam = activeTeams.find((team) => canManageRoster(team.role as TeamRole));
+  const showGuide = activeTeams.length === 0 || Boolean(managedTeam);
 
   return (
     <div className="space-y-5">
@@ -63,7 +65,13 @@ export function TeamsPage() {
           You have reached the free limit of {usage?.freeTeamLimit ?? 3} teams per account. You can still join other teams by invite.
         </p>
       ) : null}
-      {teams.length === 0 ? (
+      {archivedTeams.length > 0 ? (
+        <p className="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {archivedTeams.length} archived team{archivedTeams.length === 1 ? "" : "s"} are kept below for their
+          history and do not count toward your free-team limit.
+        </p>
+      ) : null}
+      {activeTeams.length === 0 ? (
         <EmptyState
           title="No teams yet"
           body="Create a team to start a roster, or open an invite link from your coach."
@@ -73,7 +81,7 @@ export function TeamsPage() {
         />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {teams.map((team) => (
+          {activeTeams.map((team) => (
             <Link key={team.id} to={`/teams/${team.id}`} className="sport-card">
               <Card className="h-full overflow-hidden pt-0 transition-transform hover:-translate-y-0.5">
                 <img
@@ -98,6 +106,27 @@ export function TeamsPage() {
           ))}
         </div>
       )}
+
+      {archivedTeams.length > 0 ? (
+        <div className="space-y-2">
+          <h2 className="font-heading text-lg font-semibold text-muted-foreground">Archived teams</h2>
+          {archivedTeams.map((team) => (
+            <Link
+              key={team.id}
+              to={`/teams/${team.id}`}
+              className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 hover:bg-muted/40"
+            >
+              <div>
+                <p className="font-medium">{team.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {team.sportName} · {team.ageGroup} · {team.season}
+                </p>
+              </div>
+              <Badge variant="outline">Archived</Badge>
+            </Link>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

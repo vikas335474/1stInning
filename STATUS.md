@@ -19,7 +19,15 @@ Live sign-up was still failing with a 500 after earlier publishes. The latest pu
 | 5. Polish and SEO pages | Done | Homepage, walkthrough, questions, feature pages, sport pages, per-page titles, canonical tags, sitemap, structured data, and prerendered public HTML on `the1stinning.com`. |
 | 6. Usage tracking and soft limits | Done | Usage counters, 3-team free cap, soft event tracking that does not block the free plan |
 
-Also shipped from the nice-to-have list: roster CSV and attendance CSV.
+Also shipped from the nice-to-have list: roster CSV export, attendance CSV export, and roster CSV import.
+
+## Usability polish (from the January 2027 audits)
+
+- Team home is now a landing, not four bare nav cards: the next session with date, venue, and player counts plus one direct action, past registers still needing attendance, and the next setup step for a new or empty team. An "as of" timestamp shows when the data was read.
+- Roll call is reachable without scrolling past every RSVP form: for coaches a compact, one-row-per-player register sits near the top of the event page, with accessible button names (each names the player and status), visible keyboard focus, and a sticky copy-from-RSVP action bar.
+- RSVP reminders show the reachable recipient count and the delivery channel before sending, are disabled when nobody is reachable or the session has already started, and ignore repeated clicks within a minute so a reminder is not sent twice.
+- CSV roster import on the roster page: a file or pasted CSV is previewed (rows to add, duplicates, and any bad rows) before import. A file exported from the roster re-imports cleanly; duplicates (same name and jersey) are skipped by default.
+- Season rollover and team archive: an owner can archive a team (its history stays readable and it stops using a free-team slot) or roll it over to a new season, which copies the roster into a fresh team and archives the old one.
 
 ## Next plan
 
@@ -54,6 +62,6 @@ A Cloudflare deployment would use the Worker, D1, and KV already used in local d
 
 ## Checks
 
-`npm test` last passed on 1 January 2027: 5 files, 19 tests. The push suite checks subscription storage and a full aes128gcm encrypt/decrypt round-trip. New passwords must be at least 10 characters and include a letter and a number.
+`npm test` last passed on 1 January 2027: 7 files, 34 tests. The push suite checks subscription storage and a full aes128gcm encrypt/decrypt round-trip. New passwords must be at least 10 characters and include a letter and a number.
 
 Local hosted sign-up returned a confirmation step. The live private app still needs a signed-in check of **Create free team** on `/sign-up`.

@@ -23,7 +23,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError, downloadFile, type Member, type Player, type Team } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  downloadFile,
+  type Member,
+  type Player,
+  type RosterImportPreview,
+  type RosterImportResult,
+  type Team,
+} from "@/lib/api";
 import { fileToAvatar } from "@/lib/photo";
 import { roleLabel, type TeamRole } from "../../shared/roles";
 import { playerLabels } from "../../shared/players";
@@ -62,6 +71,14 @@ export function RosterPage() {
   const [pending, setPending] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [confirmInvite, setConfirmInvite] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importPreview, setImportPreview] = useState<RosterImportPreview["preview"] | null>(null);
+  const [importResult, setImportResult] = useState<RosterImportResult["imported"] | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [skipDuplicates, setSkipDuplicates] = useState(true);
 
   async function load() {
     if (!teamId) return;
@@ -209,6 +226,67 @@ export function RosterPage() {
     }
   }
 
+  function openImport() {
+    setImportText("");
+    setImportFileName(null);
+    setImportPreview(null);
+    setImportResult(null);
+    setImportError(null);
+    setSkipDuplicates(true);
+    setImportOpen(true);
+  }
+
+  async function onImportFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImportFileName(file.name);
+    setImportResult(null);
+    setImportPreview(null);
+    try {
+      setImportText(await file.text());
+    } catch {
+      setImportError("Could not read that file. Paste the CSV text instead.");
+    }
+  }
+
+  async function runImportPreview() {
+    if (!teamId || !importText.trim()) return;
+    setImportBusy(true);
+    setImportError(null);
+    setImportResult(null);
+    try {
+      const data = await api<RosterImportPreview>(`/api/teams/${teamId}/players/import`, {
+        method: "POST",
+        body: JSON.stringify({ csv: importText, preview: true, skipDuplicates }),
+      });
+      setImportPreview(data.preview);
+    } catch (err) {
+      setImportError(err instanceof ApiError ? err.message : "Could not read that CSV.");
+      setImportPreview(null);
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  async function runImport() {
+    if (!teamId || !importText.trim()) return;
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const data = await api<RosterImportResult>(`/api/teams/${teamId}/players/import`, {
+        method: "POST",
+        body: JSON.stringify({ csv: importText, skipDuplicates }),
+      });
+      setImportResult(data.imported);
+      setImportPreview(null);
+      await load();
+    } catch (err) {
+      setImportError(err instanceof ApiError ? err.message : "Could not import the roster.");
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
   if (error && !players) {
     return <ErrorState message={error} onRetry={() => void load()} />;
   }
@@ -243,6 +321,11 @@ export function RosterPage() {
           >
             Export CSV
           </Button>
+          {canManage ? (
+            <Button variant="outline" onClick={openImport}>
+              Import CSV
+            </Button>
+          ) : null}
           {canManage ? <Button onClick={openCreate}>Add player</Button> : null}
         </div>
       </div>
@@ -497,6 +580,112 @@ export function RosterPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import roster from CSV</DialogTitle>
+            <DialogDescription>
+              The first row must be a header with at least a <strong>name</strong> column. Optional columns:
+              jersey_number, position, email, phone, guardian_name, guardian_email, guardian_phone, address,
+              notes. A file exported from this roster imports back cleanly.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 max-h-[60vh] space-y-3 overflow-y-auto pr-1">
+            <div className="space-y-2">
+              <Label htmlFor="import-file">Choose a CSV file</Label>
+              <Input id="import-file" type="file" accept=".csv,text/csv" onChange={(event) => void onImportFile(event)} />
+              {importFileName ? (
+                <p className="text-xs text-muted-foreground">Loaded {importFileName}. Edit below if needed.</p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="import-text">Or paste CSV</Label>
+              <Textarea
+                id="import-text"
+                value={importText}
+                onChange={(e) => {
+                  setImportText(e.target.value);
+                  setImportPreview(null);
+                  setImportResult(null);
+                }}
+                rows={6}
+                placeholder={"name,jersey_number,position\nMaya Chen,7,Forward\nAlex Kim,12,Midfield"}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={skipDuplicates}
+                onChange={(e) => {
+                  setSkipDuplicates(e.target.checked);
+                  setImportPreview(null);
+                }}
+              />
+              Skip players already on the roster (same name and jersey)
+            </label>
+            {importError ? <ErrorState message={importError} /> : null}
+            {importPreview ? (
+              <Alert>
+                <AlertTitle>Ready to import</AlertTitle>
+                <AlertDescription className="space-y-1">
+                  <p>
+                    {importPreview.willAdd} player{importPreview.willAdd === 1 ? "" : "s"} will be added
+                    {importPreview.duplicates > 0
+                      ? `, ${importPreview.duplicates} duplicate${importPreview.duplicates === 1 ? "" : "s"} ${skipDuplicates ? "skipped" : "included"}`
+                      : ""}
+                    {importPreview.errors.length > 0
+                      ? `, ${importPreview.errors.length} row${importPreview.errors.length === 1 ? "" : "s"} with problems`
+                      : ""}
+                    .
+                  </p>
+                  {importPreview.errors.length > 0 ? (
+                    <ul className="list-disc pl-5 text-xs">
+                      {importPreview.errors.slice(0, 5).map((row) => (
+                        <li key={row.row}>
+                          Row {row.row}: {row.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {importResult ? (
+              <Alert>
+                <AlertTitle>Imported</AlertTitle>
+                <AlertDescription>
+                  Added {importResult.added} player{importResult.added === 1 ? "" : "s"}.
+                  {importResult.duplicates > 0
+                    ? ` ${importResult.duplicates} duplicate${importResult.duplicates === 1 ? "" : "s"} skipped.`
+                    : ""}
+                  {importResult.errors.length > 0
+                    ? ` ${importResult.errors.length} row${importResult.errors.length === 1 ? "" : "s"} skipped for problems.`
+                    : ""}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+          </div>
+          <DialogFooter className="mt-4">
+            {importResult ? (
+              <Button onClick={() => setImportOpen(false)}>Done</Button>
+            ) : importPreview && importPreview.willAdd > 0 ? (
+              <>
+                <Button variant="outline" onClick={() => setImportPreview(null)} disabled={importBusy}>
+                  Back
+                </Button>
+                <Button onClick={() => void runImport()} disabled={importBusy}>
+                  {importBusy ? "Importing…" : `Import ${importPreview.willAdd} player${importPreview.willAdd === 1 ? "" : "s"}`}
+                </Button>
+              </>
+            ) : (
+              <Button onClick={() => void runImportPreview()} disabled={importBusy || !importText.trim()}>
+                {importBusy ? "Checking…" : "Preview import"}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={confirmInvite} onOpenChange={setConfirmInvite}>
         <DialogContent>

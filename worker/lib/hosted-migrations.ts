@@ -34,5 +34,9 @@ export const hostedMigrations = [
   {
     "name": "0009_attendance_audit.sql",
     "sql": "ALTER TABLE attendance ADD COLUMN marked_by TEXT REFERENCES users(id);\n"
+  },
+  {
+    "name": "0010_team_archive.sql",
+    "sql": "ALTER TABLE teams ADD COLUMN archived_at TEXT;\n"
   }
 ] as const;

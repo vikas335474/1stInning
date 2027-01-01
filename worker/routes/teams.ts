@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import { readSiteSettings, recordAdminEvent } from "../lib/site";
@@ -41,11 +41,24 @@ function serializeTeam(
     ownerId: team.ownerId,
     plan: team.plan,
     suspendedAt: team.suspendedAt,
+    archivedAt: team.archivedAt,
     role,
     labels: sportLabels(team.sport),
     createdAt: team.createdAt,
     updatedAt: team.updatedAt,
   };
+}
+
+// Owned teams that still count toward the free allowance: archived teams are
+// kept (with their history) but do not use a slot.
+async function activeOwnedCount(env: Env, userId: string): Promise<number> {
+  const db = drizzle(env.DB);
+  const owned = await db
+    .select({ value: count() })
+    .from(teams)
+    .where(and(eq(teams.ownerId, userId), isNull(teams.archivedAt)))
+    .get();
+  return owned?.value ?? 0;
 }
 
 teamRoutes.get("/", async (c) => {
@@ -60,17 +73,13 @@ teamRoutes.get("/", async (c) => {
     .innerJoin(teams, eq(teams.id, teamMembers.teamId))
     .where(and(eq(teamMembers.userId, user.id), eq(teamMembers.status, "active")));
 
-  const owned = await db
-    .select({ value: count() })
-    .from(teams)
-    .where(eq(teams.ownerId, user.id))
-    .get();
+  const ownedActive = await activeOwnedCount(c.env, user.id);
   const settings = await readSiteSettings(c.env);
 
   return c.json({
     teams: rows.map((row) => serializeTeam(row.team, row.role)),
     usage: {
-      ownedTeams: owned?.value ?? 0,
+      ownedTeams: ownedActive,
       freeTeamLimit: settings.freeTeamLimit,
     },
   });
@@ -97,12 +106,7 @@ teamRoutes.post("/", async (c) => {
   }
 
   const db = drizzle(c.env.DB);
-  const owned = await db
-    .select({ value: count() })
-    .from(teams)
-    .where(eq(teams.ownerId, user.id))
-    .get();
-  const ownedCount = owned?.value ?? 0;
+  const ownedCount = await activeOwnedCount(c.env, user.id);
   if (ownedCount >= settings.freeTeamLimit) {
     return c.json(
       {
@@ -157,6 +161,137 @@ teamRoutes.get("/:teamId", async (c) => {
     team: serializeTeam(team, membership.role),
     canManage: membershipCanManage(membership),
   });
+});
+
+teamRoutes.post("/:teamId/archive", async (c) => {
+  const user = c.get("user")!;
+  const teamId = c.req.param("teamId");
+  const membership = await getMembership(c.env, teamId, user.id);
+  const team = await getTeam(c.env, teamId);
+  if (!team || !membership) {
+    return c.json({ error: "Team not found." }, 404);
+  }
+  if (team.ownerId !== user.id) {
+    return c.json({ error: "Only the team owner can archive this team." }, 403);
+  }
+  const db = drizzle(c.env.DB);
+  const body = await readJson(c.req.raw).catch(() => ({}) as Record<string, unknown>);
+  const archive = body.archived !== false;
+  const timestamp = nowIso();
+  await db
+    .update(teams)
+    .set({ archivedAt: archive ? timestamp : null, updatedAt: timestamp })
+    .where(eq(teams.id, teamId));
+  await setAccountMetric(c.env, user.id, "teams_owned", await activeOwnedCount(c.env, user.id));
+  await recordAdminEvent(
+    c.env,
+    archive ? "team_archived" : "team_unarchived",
+    `${team.name} was ${archive ? "archived" : "restored"}.`,
+  );
+  const updated = await getTeam(c.env, teamId);
+  return c.json({ team: serializeTeam(updated!, membership.role) });
+});
+
+// Season rollover: start a fresh team for a new season, carry the roster over
+// (names and contact details only, not the old schedule, RSVPs, or attendance),
+// and archive the current team so its history stays readable without using a
+// free-team slot.
+teamRoutes.post("/:teamId/rollover", async (c) => {
+  const user = c.get("user")!;
+  const teamId = c.req.param("teamId");
+  const membership = await getMembership(c.env, teamId, user.id);
+  const team = await getTeam(c.env, teamId);
+  if (!team || !membership) {
+    return c.json({ error: "Team not found." }, 404);
+  }
+  if (team.ownerId !== user.id) {
+    return c.json({ error: "Only the team owner can roll a team over to a new season." }, 403);
+  }
+  const body = await readJson(c.req.raw);
+  const season = requiredString(body.season, 40);
+  if (!season) {
+    return c.json({ error: "Enter the new season, such as 2027 or Spring 2027." }, 400);
+  }
+  const archiveCurrent = body.archiveCurrent !== false;
+
+  const settings = await readSiteSettings(c.env);
+  // The new team uses a slot. Archiving the current one first frees its slot,
+  // so a rollover does not hit the cap for a coach already at the limit.
+  const ownedAfterArchive = (await activeOwnedCount(c.env, user.id)) - (archiveCurrent ? 1 : 0);
+  if (ownedAfterArchive >= settings.freeTeamLimit) {
+    return c.json(
+      {
+        error: `Free accounts can own up to ${settings.freeTeamLimit} active teams. Archive a team first, or archive this one as part of the rollover.`,
+        code: "TEAM_LIMIT",
+      },
+      403,
+    );
+  }
+
+  const db = drizzle(c.env.DB);
+  const timestamp = nowIso();
+  const newTeamId = newId();
+  await db.insert(teams).values({
+    id: newTeamId,
+    name: team.name,
+    sport: team.sport,
+    customSport: team.customSport,
+    ageGroup: team.ageGroup,
+    season,
+    ownerId: user.id,
+    plan: "free",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  });
+  await db.insert(teamMembers).values({
+    id: newId(),
+    teamId: newTeamId,
+    userId: user.id,
+    role: "owner",
+    status: "active",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  });
+  const roster = await db.select().from(players).where(eq(players.teamId, teamId));
+  for (const player of roster) {
+    await db.insert(players).values({
+      id: newId(),
+      teamId: newTeamId,
+      name: player.name,
+      jerseyNumber: player.jerseyNumber,
+      position: player.position,
+      notes: player.notes,
+      email: player.email,
+      phone: player.phone,
+      address: player.address,
+      guardianName: player.guardianName,
+      guardianEmail: player.guardianEmail,
+      guardianPhone: player.guardianPhone,
+      photoData: null,
+      photoType: null,
+      userId: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    });
+  }
+  if (archiveCurrent) {
+    await db
+      .update(teams)
+      .set({ archivedAt: timestamp, updatedAt: timestamp })
+      .where(eq(teams.id, teamId));
+  }
+  await setTeamMetric(c.env, newTeamId, "roster_players", roster.length);
+  await setAccountMetric(c.env, user.id, "teams_owned", await activeOwnedCount(c.env, user.id));
+  await recordAdminEvent(
+    c.env,
+    "team_rollover",
+    `${team.name} rolled over to season ${season}${archiveCurrent ? " and the previous season was archived" : ""}.`,
+  );
+  const created = await getTeam(c.env, newTeamId);
+  return c.json(
+    { team: serializeTeam(created!, "owner"), rosterCopied: roster.length, archivedPrevious: archiveCurrent },
+    201,
+  );
 });
 
 // A useful landing for the team home: the next session with one direct action,
@@ -241,6 +376,7 @@ teamRoutes.get("/:teamId/home", async (c) => {
     nextSession,
     reviewNeeded,
   });
+
 });
 
 teamRoutes.patch("/:teamId", async (c) => {

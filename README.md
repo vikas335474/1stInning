@@ -127,7 +127,7 @@ The published database starts empty. Create an account, confirm it, then create 
 
 - Email/password and magic-link auth with hashed passwords, email confirmation, and a session cookie
 - Roles: Owner, Coach/Manager, Parent, Player
-- Team creation with sport, age group, and season
+- Team creation with sport, age group, and season; an owner can archive a team or roll it over to a new season (archived teams keep their history and do not use a free-team slot)
 - Roster add/edit/remove, player photo, contact email and phone, guardian contact, invite links, and parent-player links
 - Site admin page for promotions, team onboarding limits, paused teams, and the activity log
 - Schedule for practices/training, matches/games, and tournaments, including weekly series

@@ -52,6 +52,7 @@ export type Team = {
   ownerId: string;
   plan: string;
   suspendedAt?: string | null;
+  archivedAt?: string | null;
   role: string;
   labels: {
     match: string;
